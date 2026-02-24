@@ -1,0 +1,655 @@
+import React, { useRef, useMemo, useState } from 'react';
+import { Canvas, useFrame } from '@react-three/fiber';
+import { OrbitControls, Environment, ContactShadows, Html, PerspectiveCamera, Float, MeshReflectorMaterial, Sparkles, useTexture } from '@react-three/drei';
+import * as THREE from 'three';
+
+// Power Transformer 3D Model
+const PowerTransformerModel = ({ dimensions }) => {
+  const groupRef = useRef();
+  const { rating, primary_voltage, secondary_voltage } = dimensions;
+
+  // Scale model based on kVA rating
+  const scale = Math.min(Math.max(rating / 100, 0.6), 3);
+  const height = 1.8 * scale;
+  const width = 1.2 * scale;
+  const depth = 0.8 * scale;
+
+  useFrame((state) => {
+    if (groupRef.current) {
+      groupRef.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.15) * 0.05;
+    }
+  });
+
+  return (
+    <Float speed={1} rotationIntensity={0.1} floatIntensity={0.15}>
+      <group ref={groupRef}>
+        {/* Main Tank Body - Steel with realistic finish */}
+        <mesh position={[0, 0, 0]} castShadow receiveShadow>
+          <boxGeometry args={[width, height, depth]} />
+          <meshStandardMaterial
+            color="#2c3e50"
+            metalness={0.95}
+            roughness={0.25}
+            envMapIntensity={2}
+          />
+        </mesh>
+        
+        {/* Tank Edges - Welding seams *- Galvanized steel */}
+        <group position={[0, height / 2 + 0.3, 0]}>
+          <mesh castShadow receiveShadow>
+            <cylinderGeometry args={[0.28, 0.28, 0.55, 32]} />
+            <meshStandardMaterial
+              color="#b0b8c0"
+              metalness={0.88}
+              roughness={0.3}
+              envMapIntensity={1.8}
+            />
+          </mesh>
+          {/* Conservator cap */}
+          <mesh position={[0, 0.35, 0]} castShadow>
+            <sphereGeometry args={[0.18, 32, 32]} />
+            <meshStandardMaterial 
+              color="#34495e" 
+              metalness={0.9} 
+              roughness={0.25}
+            />
+          </mesh>
+          {/* Oil level indicator */}
+          <mesh position={[0.3, 0, 0]}>
+            <cylinderGeometry args={[0.04, 0.04, 0.5, 16]} />
+            <meshStandardMaterial color="#e74c3c" metalness={0.6} roughness={0.4} />
+          </mesh>
+        </group>
+        
+        {/* Corner Bolts */}
+        {[
+          [width/2 - 0.1, height/2 - 0.1, depth/2 - 0.1],
+          [-width/2 + 0.1, height/2 - 0.1, depth/2 - 0.1],
+          [width/2 - 0.1, height/2 - 0.1, -depth/2 + 0.1],
+          [-width/2 + 0.1, height/2 - 0.1, -depth/2 + 0.1],
+        ].map((pos, i) => (
+          <mesh key={i} position={pos} castShadow>
+            <cylinderGeometry args={[0.03, 0.03, 0.06, 8]} />
+            <meshStandardMaterial color="#1a1a1a" metalness={0.9} roughness={0.3} />
+          </mesh>
+        ))}
+
+        {/* Oil Conservator Tank on top */}
+        <group position={[0, height / 2 + 0.25, 0]}>
+          <mesh castShadow>
+            <cylinderGeometry args={[0.25, 0.25, 0.5, 32]} />
+            <meshStandardMaterial
+              color="#718096"
+              metalness={0.85}
+              roughness={0.2}
+            />
+          </mesh>
+          <mesh position={[0, 0.35, 0]}>
+            <sphereGeometry args={[0.15, 32, 32]} />
+            <meshStandardMaterial color="#f59e0b" emissive="#f59e0b" emissiveIntensity={0.3} />
+          </mesh>
+        </group>
+
+        {/* Cooling Radiators */}
+        {[-1, 1].map((side, idx) => (
+          <group key={idx} position={[side * (width / 2 + 0.15), 0, 0]}>
+            {[...Array(5)].map((_, i) => (
+              <mesh
+                key={i}
+                position={[0, (i - 2) * 0.3, 0]}
+                castShadow
+              >
+                <boxGeometry args={[0.08, 0.25, depth * 0.9]} />
+                <meshStandardMaterial
+                  color="#2d3748"
+                  metalness={0.7}
+                  roughness={0.3}
+                />
+              </mesh>
+            ))}
+          </group>
+        ))}
+
+        {/* High Voltage Bushings */}
+        <group position={[0, height / 2, -depth / 2]}>
+          {[-0.3, 0, 0.3].map((x, idx) => (
+            <mesh key={idx} position={[x, 0.4, 0]} castShadow>
+              <cylinderGeometry args={[0.06, 0.08, 0.8, 16]} />
+              <meshStandardMaterial
+                color="#cbd5e0"
+                metalness={0.8}
+                roughness={0.1}
+              />
+            </mesh>
+          ))}
+        </group>
+
+        {/* Low Voltage Bushings */}
+        <group position={[0, height / 2, depth / 2]}>
+          {[-0.25, 0.25].map((x, idx) => (
+            <mesh key={idx} position={[x, 0.3, 0]} castShadow>
+              <cylinderGeometry args={[0.08, 0.1, 0.6, 16]} />
+              <meshStandardMaterial
+                color="#cbd5e0"
+                metalness={0.8}
+                roughness={0.1}
+              />
+            </mesh>
+          ))}
+        </group>
+
+        {/* Nameplate */}
+        <mesh position={[0, height / 4, width / 2 + 0.01]} castShadow>
+          <boxGeometry args={[0.4, 0.25, 0.02]} />
+          <meshStandardMaterial
+            color="#ffd700"
+            metalness={0.9}
+            roughness={0.2}
+          />
+        </mesh>
+        
+        {/* Oil drain valve */}
+        <mesh position={[0, -height / 2 + 0.1, depth / 2 + 0.05]} castShadow>
+          <cylinderGeometry args={[0.04, 0.04, 0.15, 16]} />
+          <meshStandardMaterial color="#708090" metalness={0.85} roughness={0.3} />
+        </mesh>
+        
+        {/* Base Platform - Heavy steel */}
+        <mesh position={[0, -height / 2 - 0.18, 0]} receiveShadow castShadow>
+          <boxGeometry args={[width * 1.35, 0.2, depth * 1.35]} />
+          <meshStandardMaterial
+            color="#1a1a1a"
+            metalness={0.88}
+            roughness={0.45}
+            envMapIntensity={1.2}
+          />
+        </mesh>
+        
+        {/* Base mounting holes */}
+        {[
+          [width * 0.6, -height / 2 - 0.08, depth * 0.6],
+          [-width * 0.6, -height / 2 - 0.08, depth * 0.6],
+          [width * 0.6, -height / 2 - 0.08, -depth * 0.6],
+          [-width * 0.6, -height / 2 - 0.08, -depth * 0.6],
+        ].map((pos, i) => (
+          <mesh key={i} position={pos} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.05, 0.05, 0.15, 16]} />
+            <meshStandardMaterial color="#34495e" metalness={0.75} roughness={0.5} />
+          </mesh>
+        ))}
+
+        {/* Nameplate */}
+        <mesh position={[width / 2 + 0.01, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+          <planeGeometry args={[0.4, 0.3]} />
+          <meshStandardMaterial color="#fbbf24" metalness={0.7} roughness={0.3} />
+        </mesh>
+
+        {/* Labels */}
+        <Html position={[0, height / 2 + 0.9, -depth / 2]} center>
+          <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow-lg">
+            HV: {primary_voltage}V
+          </div>
+        </Html>
+        <Html position={[0, height / 2 + 0.5, depth / 2]} center>
+          <div className="bg-gradient-to-r from-green-600 to-green-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow-lg">
+            LV: {secondary_voltage}V
+          </div>
+        </Html>
+        <Html position={[width / 2 + 0.02, 0, 0]} center>
+          <div className="bg-gradient-to-r from-yellow-500 to-amber-600 text-white px-2 py-1 rounded text-xs font-semibold">
+            {rating} kVA
+          </div>
+        </Html>
+      </group>
+    </Float>
+  );
+};
+
+// CT (Current Transformer) 3D Model
+const CTModel = ({ dimensions }) => {
+  const groupRef = useRef();
+  const { primary_current, secondary_current } = dimensions;
+
+  // Scale model based on current rating
+  const scale = Math.min(Math.max(primary_current / 500, 0.8), 2);
+  const ringRadius = 0.4 * scale;
+  const ringThickness = 0.1 * scale;
+
+  useFrame((state) => {
+    if (groupRef.current) {
+      groupRef.current.rotation.y = state.clock.elapsedTime * 0.3;
+    }
+  });
+
+  // Create magnetic field effect particles
+  const magneticField = useMemo(() => {
+    const points = [];
+    for (let i = 0; i < 50; i++) {
+      const angle = (i / 50) * Math.PI * 2;
+      const radius = ringRadius + 0.15;
+      points.push(
+        new THREE.Vector3(
+          Math.cos(angle) * radius,
+          (Math.random() - 0.5) * 0.5,
+          Math.sin(angle) * radius
+        )
+      );
+    }
+    return points;
+  }, [ringRadius]);
+
+  return (
+    <Float speed={2} rotationIntensity={0.3} floatIntensity={0.2}>
+      <group ref={groupRef} scale={scale}>
+        {/* Core - Toroidal shape with enhanced materials */}
+        <mesh position={[0, 0, 0]} castShadow receiveShadow>
+          <torusGeometry args={[ringRadius, ringThickness, 24, 48]} />
+          <meshStandardMaterial
+            color="#1e3a8a"
+            metalness={0.9}
+            roughness={0.1}
+            envMapIntensity={2}
+          />
+        </mesh>
+
+        {/* Primary Winding - Copper coils */}
+        <mesh position={[0, 0, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <cylinderGeometry args={[ringRadius + 0.03, ringRadius + 0.03, 0.2, 48]} />
+          <meshStandardMaterial
+            color="#d97706"
+            metalness={0.95}
+            roughness={0.05}
+            emissive="#d97706"
+            emissiveIntensity={0.1}
+          />
+        </mesh>
+
+        {/* Secondary Winding visualization */}
+        <mesh position={[0, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[ringRadius - 0.05, ringRadius - 0.05, 0.15, 48]} />
+          <meshStandardMaterial
+            color="#b45309"
+            metalness={0.9}
+            roughness={0.1}
+            transparent
+            opacity={0.8}
+          />
+        </mesh>
+
+        {/* Terminal connections */}
+        {[0, Math.PI].map((angle, idx) => (
+          <group key={idx} rotation={[0, angle, 0]}>
+            <mesh position={[ringRadius + 0.15, 0, 0]} castShadow>
+              <cylinderGeometry args={[0.04, 0.05, 0.25, 16]} />
+              <meshStandardMaterial
+                color="#94a3b8"
+                metalness={0.85}
+                roughness={0.15}
+              />
+            </mesh>
+            <mesh position={[ringRadius + 0.25, 0, 0]}>
+              <sphereGeometry args={[0.05, 16, 16]} />
+              <meshStandardMaterial
+                color={idx === 0 ? "#ef4444" : "#22c55e"}
+                emissive={idx === 0 ? "#ef4444" : "#22c55e"}
+                emissiveIntensity={0.5}
+              />
+            </mesh>
+          </group>
+        ))}
+
+        {/* Magnetic field visualization */}
+        <Sparkles
+          count={30}
+          scale={ringRadius * 3}
+          size={2}
+          speed={0.3}
+          color="#60a5fa"
+        />
+
+        {/* Labels with enhanced styling */}
+        <Html position={[ringRadius + 0.35, 0, 0]} center>
+          <div className="bg-gradient-to-r from-blue-600 to-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow-xl border border-blue-400">
+            Primary: {primary_current}A
+          </div>
+        </Html>
+        <Html position={[-ringRadius - 0.35, 0, 0]} center>
+          <div className="bg-gradient-to-r from-green-600 to-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow-xl border border-green-400">
+            Secondary: {secondary_current}A
+          </div>
+        </Html>
+      </group>
+    </Float>
+  );
+};
+
+// PT (Potential Transformer) 3D Model
+const PTModel = ({ dimensions }) => {
+  const groupRef = useRef();
+  const { primary_voltage, secondary_voltage } = dimensions;
+
+  // Scale model based on voltage rating
+  const scale = Math.min(Math.max(primary_voltage / 5000, 0.8), 2.5);
+  const height = 1.5 * scale;
+  const radius = 0.45 * scale;
+
+  useFrame((state) => {
+    if (groupRef.current) {
+      groupRef.current.rotation.y = state.clock.elapsedTime * 0.25;
+    }
+  });
+
+  return (
+    <Float speed={1.8} rotationIntensity={0.25} floatIntensity={0.25}>
+      <group ref={groupRef} scale={scale}>
+        {/* Main tank/body with enhanced metallic finish */}
+        <mesh position={[0, 0, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[radius, radius * 1.05, height, 48]} />
+          <meshStandardMaterial
+            color="#64748b"
+            metalness={0.85}
+            roughness={0.2}
+            envMapIntensity={1.8}
+          />
+        </mesh>
+
+        {/* Oil level indicator */}
+        <mesh position={[radius + 0.02, height * 0.3, 0]}>
+          <cylinderGeometry args={[0.08, 0.08, 0.3, 16]} />
+          <meshStandardMaterial
+            color="#fbbf24"
+            metalness={0.7}
+            roughness={0.3}
+            transparent
+            opacity={0.8}
+          />
+        </mesh>
+
+        {/* Top mounting plate */}
+        <mesh position={[0, height / 2 + 0.05, 0]} castShadow>
+          <cylinderGeometry args={[radius + 0.08, radius + 0.08, 0.1, 48]} />
+          <meshStandardMaterial
+            color="#334155"
+            metalness={0.7}
+            roughness={0.35}
+          />
+        </mesh>
+
+        {/* High Voltage Bushings with porcelain insulators */}
+        {[0, 0.25].map((offset, idx) => (
+          <group key={idx} position={[offset, height / 2 + 0.15, 0]}>
+            {/* Porcelain insulator segments */}
+            {[0, 0.15, 0.3].map((y, segIdx) => (
+              <mesh key={segIdx} position={[0, y, 0]} castShadow>
+                <cylinderGeometry args={[0.09 - segIdx * 0.01, 0.11 - segIdx * 0.01, 0.1, 24]} />
+                <meshStandardMaterial
+                  color="#e0e7ff"
+                  metalness={0.3}
+                  roughness={0.1}
+                />
+              </mesh>
+            ))}
+            {/* Terminal cap */}
+            <mesh position={[0, 0.45, 0]}>
+              <sphereGeometry args={[0.08, 24, 24]} />
+              <meshStandardMaterial
+                color={idx === 0 ? "#dc2626" : "#16a34a"}
+                emissive={idx === 0 ? "#dc2626" : "#16a34a"}
+                emissiveIntensity={0.4}
+                metalness={0.8}
+                roughness={0.2}
+              />
+            </mesh>
+          </group>
+        ))}
+
+        {/* Base with mounting bolts */}
+        <group position={[0, -height / 2 - 0.15, 0]}>
+          <mesh receiveShadow>
+            <cylinderGeometry args={[radius + 0.15, radius + 0.15, 0.15, 48]} />
+            <meshStandardMaterial
+              color="#1e293b"
+              metalness={0.6}
+              roughness={0.4}
+            />
+          </mesh>
+          {/* Mounting bolts */}
+          {[0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2].map((angle, idx) => (
+            <mesh
+              key={idx}
+              position={[
+                Math.cos(angle) * (radius + 0.1),
+                0.08,
+                Math.sin(angle) * (radius + 0.1),
+              ]}
+            >
+              <cylinderGeometry args={[0.03, 0.03, 0.1, 8]} />
+              <meshStandardMaterial color="#475569" metalness={0.8} roughness={0.3} />
+            </mesh>
+          ))}
+        </group>
+
+        {/* Internal windings visualization (semi-transparent) */}
+        <mesh position={[0, 0, 0]}>
+          <cylinderGeometry args={[radius * 0.65, radius * 0.65, height * 0.75, 48]} />
+          <meshStandardMaterial
+            color="#d97706"
+            metalness={0.9}
+            roughness={0.1}
+            transparent
+            opacity={0.5}
+          />
+        </mesh>
+
+        {/* Core structure (inside windings) */}
+        <mesh position={[0, 0, 0]}>
+          <cylinderGeometry args={[radius * 0.45, radius * 0.45, height * 0.8, 32]} />
+          <meshStandardMaterial
+            color="#1e40af"
+            metalness={0.85}
+            roughness={0.15}
+            transparent
+            opacity={0.6}
+          />
+        </mesh>
+
+        {/* Voltage indicator sparkles */}
+        <Sparkles
+          count={20}
+          scale={radius * 4}
+          size={1.5}
+          speed={0.2}
+          color="#8b5cf6"
+        />
+
+        {/* Labels with enhanced styling */}
+        <Html position={[0, height / 2 + 0.7, 0]} center>
+          <div className="bg-gradient-to-r from-red-600 to-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow-xl border border-red-400">
+            HV: {primary_voltage}V
+          </div>
+        </Html>
+        <Html position={[0.25, height / 2 + 0.7, 0]} center>
+          <div className="bg-gradient-to-r from-green-600 to-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow-xl border border-green-400">
+            LV: {secondary_voltage}V
+          </div>
+        </Html>
+      </group>
+    </Float>
+  );
+};
+
+// Main 3D Model Component
+const TransformerModel = ({ type, dimensions }) => {
+  const [autStudio Lighting Setup for Photorealism */}
+        <ambientLight intensity={0.35} />
+        
+        {/* Key Light */}
+        <directionalLight
+          position={[8, 12, 8]}
+          intensity={1.8}
+          castShadow
+          shadow-mapSize-width={4096}
+          shadow-mapSize-height={4096}
+          shadow-camera-left={-10}
+          shadow-camera-right={10}
+          shadow-camera-top={10}
+          shadow-camera-bottom={-10}
+        />
+        
+        {/* Fill Light */}
+        <directionalLight
+          position={[-8, 6, -5]}
+          intensity={0.6}
+          color="#e0f2ff"
+        />
+        
+        {/* Rim Light */}
+        <spotLight
+          position={[0, 8, -8]}
+          intensity={1.2}
+          angle={0.4}
+          penumbra={0.8}
+          color="#fff5e6"
+          castShadow
+        />
+        
+        {/* Accent lights */}
+        <pointLight position={[-6, 2, 6]} intensity={0.4} color="#4f9eff" />
+        <pointLight position={[6, 3, -4]} intensity={0.3} color="#fff8dc" <Canvas
+          shadows
+          dpr={[1, 2]}
+          camera={{ position: [4, 3, 4], fov: 45 }}
+          style={{
+            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%)',
+          }}
+          onCreated={() => console.log('Canvas created successfully')}
+          onError={(error) => {
+            console.error('Canvas error:', error);
+            setError(error);
+          }}
+        >
+        {/* Enhanced Lighting Setup */}
+        <ambientLight intensity={0.4} />
+        <directionalLight
+          position={[10, 10, 5]}
+          intensity={1.2}
+          castShadow
+          shadow-mapSize-width={2048}
+          shadow-mapSize-height={2048}
+        />
+        <pointLight position={[-10, 5, -5]} intensity={0.8} color="#60a5fa" />
+        <poiPhotorealistic Ground with Reflections */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.8, 0]} receiveShadow>
+          <planeGeometry args={[25, 25]} />
+          <MeshReflectorMaterial
+            blur={[400, 200]}
+            resolution={1024}
+            mixBlur={0.8}
+            mixStrength={0.6}
+            roughness={0.8}
+            depthScale={1.1}
+            minDepthThreshold={0.85}
+            maxDepthThreshold={1.2}
+            color="#0f1419"
+            metalness={0.65}
+          />
+        </mesh>
+
+        {/* Realistic Contact Shadows */}
+        <ContactShadows
+          position={[0, -2.75, 0]}
+          opacity={0.75}
+          scale={18}
+          blur={2}
+          far={6}
+          resolution={512lution={512}
+            mixBlur={1}
+            mixStrength={0.5}
+            roughness={1}
+            depthScale={1.2}
+            minDepthThreshold={0.4}
+            maxDepthThreshold={1.4}
+            color="#1a1a2e"
+            metalness={0.8}
+          />
+        </mesh>
+
+        {/* Soft Contact Shadows */}
+        <ContactShadows
+          position={[0, -2.4, 0]}
+          opHDR Environment for Photorealistic Reflections */}
+        <Environment preset="city" background={false}
+          blur={2.5}
+          far={5}
+        />
+
+        {/* Interactive Controls */}
+        <OrbitControls
+          enablePan={true}
+          enableZoom={true}
+          enableRotate={true}
+          autoRotate={autoRotate}
+          autoRotateSpeed={0.5}
+          minDistance={3}
+          maxDistance={12}
+          minPolarAngle={Math.PI / 6}
+          maxPolarAngle={Math.PI / 1.5}
+        />
+
+        {/* Studio Environment for Realistic Reflections */}
+        <Environment preset="sunset" />
+      </Canvas>
+
+      {/* Enhanced Info Overlay */}
+      <div className="absolute bottom-6 left-6 bg-gradient-to-br from-gray-900/90 to-gray-800/90 backdrop-blur-md text-white px-4 py-3 rounded-xl shadow-2xl border border-white/10">
+        <p className="font-bold text-lg mb-1">
+          {type === 'CT' ? '⚡ Current Transformer' : type === 'PT' ? '🔌 Potential Transformer' : '🔋 Power Transformer'}
+        </p>
+        <p className="text-xs text-gray-300 mb-2">
+          Interactive 3D Visualization
+        </p>
+        <div className="flex gap-2 text-xs">
+          <span className="bg-white/10 px-2 py-1 rounded">🖱️ Drag to rotate</span>
+          <span className="bg-white/10 px-2 py-1 rounded">🔍 Scroll to zoom</span>
+          <span className="bg-white/10 px-2 py-1 rounded">⌨️ Right-click to pan</span>
+        </div>
+      </div>
+
+      {/* Auto-rotate Toggle */}
+      <button
+        onClick={() => setAutoRotate(!autoRotate)}
+        className="absolute top-6 right-6 bg-white/20 hover:bg-white/30 backdrop-blur-md text-white px-4 py-2 rounded-lg shadow-lg transition-all duration-300 border border-white/20 font-semibold text-sm"
+      >
+        {autoRotate ? '⏸️ Pause' : '▶️ Auto-Rotate'}
+      </button>
+
+      {/* View Reset Button */}
+      <button
+        onClick={() => window.location.reload()}
+        className="absolute top-6 right-40 bg-white/20 hover:bg-white/30 backdrop-blur-md text-white px-4 py-2 rounded-lg shadow-lg transition-all duration-300 border border-white/20 font-semibold text-sm"
+      >
+        🔄 Reset View
+      </button>
+    </div>
+  );
+  } catch (err) {
+    console.error('TransformerModel render error:', err);
+    return (
+      <div className="canvas-container relative w-full rounded-xl overflow-hidden shadow-2xl bg-yellow-50 flex items-center justify-center" style={{ height: '600px' }}>
+        <div className="text-center p-8">
+          <p className="text-yellow-600 font-semibold mb-2">Unable to render 3D model</p>
+          <p className="text-sm text-gray-600">{err.message}</p>
+          <button 
+            onClick={() => window.location.reload()} 
+            className="mt-4 px-4 py-2 bg-yellow-500 text-white rounded hover:bg-yellow-600"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+};
+
+export default TransformerModel;
+
