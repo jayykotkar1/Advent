@@ -1,532 +1,185 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { transformerAPI } from '../services/api';
-import { useState, useEffect } from 'react';
 import Loading from '../components/Loading';
 
+const Card = ({ style, children, hover }) => {
+ const [hovered, setHovered] = useState(false);
+ return (
+ <div
+ onMouseEnter={() => hover && setHovered(true)}
+ onMouseLeave={() => hover && setHovered(false)}
+ style={{
+ background: 'rgba(26,31,58,0.6)', backdropFilter: 'blur(12px)',
+ border: `1px solid ${hovered ? 'rgba(0,217,255,0.5)' : '#1a1f3a'}`,
+ borderRadius: 20, padding: '1.5rem',
+ boxShadow: hovered ? '0 8px 40px rgba(0,217,255,0.15)' : '0 4px 20px rgba(0,0,0,0.3)',
+ transition: 'all 0.3s', ...style
+ }}>
+ {children}
+ </div>
+ );
+};
+
+const StatCard = ({ icon, value, label, color, sub }) => {
+ const [hovered, setHovered] = useState(false);
+ return (
+ <div
+ onMouseEnter={() => setHovered(true)}
+ onMouseLeave={() => setHovered(false)}
+ style={{
+ background: 'rgba(26,31,58,0.6)', backdropFilter: 'blur(12px)',
+ border: `1px solid ${hovered ? color : '#1a1f3a'}`,
+ borderRadius: 20, padding: '1.5rem', textAlign: 'center',
+ boxShadow: hovered ? `0 8px 40px ${color}33` : '0 4px 20px rgba(0,0,0,0.3)',
+ transition: 'all 0.3s', transform: hovered ? 'translateY(-4px)' : 'none', cursor: 'default'
+ }}>
+ <div style={{ fontSize: '2.5rem', marginBottom: 8 }}>{icon}</div>
+ <div style={{ fontSize: '2.5rem', fontWeight: 900, background: `linear-gradient(135deg, ${color}, ${color}aa)`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{value}</div>
+ <div style={{ color: '#64748b', fontSize: '0.85rem', marginTop: 4, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</div>
+ {sub && <div style={{ color: color, fontSize: '0.75rem', marginTop: 6, fontWeight: 700 }}>{sub}</div>}
+ </div>
+ );
+};
+
 const Dashboard = () => {
-  const { user } = useAuth();
-  const [stats, setStats] = useState({
-    totalCalculations: 0,
-    ctCount: 0,
-    ptCount: 0,
-  });
-  const [recentTransformers, setRecentTransformers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [darkMode, setDarkMode] = useState(false);
-  const [showQuickActions, setShowQuickActions] = useState(true);
-  const [notifications, setNotifications] = useState([
-    { id: 1, type: 'success', message: 'System updated successfully', time: '2 min ago' },
-    { id: 2, type: 'info', message: 'New ML model available', time: '1 hour ago' }
-  ]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [viewMode, setViewMode] = useState('grid'); // grid or list
-  const [showShortcuts, setShowShortcuts] = useState(false);
-  const [showTips, setShowTips] = useState(true);
+ const { user } = useAuth();
+ const [stats, setStats] = useState({ total: 0, ct: 0, pt: 0, power: 0 });
+ const [recent, setRecent] = useState([]);
+ const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const handleKeyPress = (e) => {
-      if (e.ctrlKey || e.metaKey) {
-        switch(e.key) {
-          case 'k':
-            e.preventDefault();
-            document.querySelector('input[type="text"]')?.focus();
-            break;
-          case '/':
-            e.preventDefault();
-            setShowShortcuts(true);
-            break;
-          case 'n':
-            e.preventDefault();
-            window.location.href = '/new-calculation';
-            break;
-        }
-      }
-    };
+ useEffect(() => {
+ (async () => {
+ try {
+ const res = await transformerAPI.getHistory(1, 6);
+ const { transformers, pagination } = res.data.data;
+ setRecent(transformers);
+ setStats({
+ total: pagination?.total || transformers.length,
+ ct: transformers.filter(t => (t.type || t.transformer_type) === 'CT').length,
+ pt: transformers.filter(t => (t.type || t.transformer_type) === 'PT').length,
+ power: transformers.filter(t => (t.type || t.transformer_type) === 'POWER').length,
+ });
+ } catch (e) { console.error(e); }
+ finally { setLoading(false); }
+ })();
+ }, []);
 
-    document.addEventListener('keydown', handleKeyPress);
-    return () => document.removeEventListener('keydown', handleKeyPress);
-  }, []);
+ if (loading) return <Loading />;
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const response = await transformerAPI.getHistory(1, 5);
-        const { transformers, total } = response.data.data;
-        setRecentTransformers(transformers);
-        setStats({
-          totalCalculations: total,
-          ctCount: transformers.filter(t => t.type === 'CT').length,
-          ptCount: transformers.filter(t => t.type === 'PT').length,
-        });
-      } catch (error) {
-        console.error('Error fetching dashboard data:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
+ const typeColor = (t) => t === 'CT' ? '#3b82f6' : t === 'PT' ? '#10b981' : '#f59e0b';
+ const typeBg = (t) => t === 'CT' ? 'rgba(59,130,246,0.15)' : t === 'PT' ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)';
 
-    fetchData();
-  }, []);
+ return (
+ <div>
+ {/* Hero */}
+ <div style={{ marginBottom: '2.5rem' }}>
+ <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
+ <div>
+ <div style={{ fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.15em', color: '#00d9ff', marginBottom: 8 }}> Transformer Engineering Platform</div>
+ <h1 style={{ fontSize: 'clamp(2rem, 5vw, 3rem)', fontWeight: 900, margin: '0 0 0.5rem', background: 'linear-gradient(135deg, #e0e7ff, #a5b4fc)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+ Hey, {user?.name?.split(' ')[0]} 
+ </h1>
+ <p style={{ color: '#475569', margin: 0, fontSize: '1.05rem' }}>Here's what's happening with your calculations today.</p>
+ </div>
+ <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+ <Link to="/new-calculation?type=CT" style={{ padding: '10px 20px', background: 'rgba(0,217,255,0.1)', border: '1px solid rgba(0,217,255,0.3)', borderRadius: 12, color: '#00d9ff', fontWeight: 700, fontSize: '0.85rem', textDecoration: 'none', textTransform: 'uppercase', letterSpacing: '0.08em', transition: 'all 0.2s' }}>
+ + New CT
+ </Link>
+ <Link to="/new-calculation?type=PT" style={{ padding: '10px 20px', background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.3)', borderRadius: 12, color: '#10b981', fontWeight: 700, fontSize: '0.85rem', textDecoration: 'none', textTransform: 'uppercase', letterSpacing: '0.08em', transition: 'all 0.2s' }}>
+ + New PT
+ </Link>
+ <Link to="/quotation" style={{ padding: '10px 20px', background: 'linear-gradient(135deg, #00d9ff, #8e76ff)', borderRadius: 12, color: '#0a0e27', fontWeight: 900, fontSize: '0.85rem', textDecoration: 'none', textTransform: 'uppercase', letterSpacing: '0.08em', boxShadow: '0 0 20px rgba(0,217,255,0.3)' }}>
+ Quotation
+ </Link>
+ </div>
+ </div>
+ </div>
 
-  if (loading) {
-    return <Loading />;
-  }
+ {/* Stats */}
+ <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1.25rem', marginBottom: '2.5rem' }}>
+ <StatCard icon="" value={stats.total} label="Total Calcs" color="#00d9ff" sub="All time" />
+ <StatCard icon="" value={stats.ct} label="Current (CT)" color="#3b82f6" sub="Instrument" />
+ <StatCard icon="" value={stats.pt} label="Potential (PT)" color="#10b981" sub="Instrument" />
+ <StatCard icon="" value={stats.power} label="Power TX" color="#f59e0b" sub="Distribution" />
+ </div>
 
-  // Filter transformers based on search query
-  const filteredTransformers = recentTransformers.filter(transformer => {
-    if (!searchQuery) return true;
-    const query = searchQuery.toLowerCase();
-    return (
-      transformer.type?.toLowerCase().includes(query) ||
-      transformer.input_parameters?.primary_current?.toString().includes(query) ||
-      transformer.input_parameters?.secondary_current?.toString().includes(query) ||
-      transformer.input_parameters?.primary_voltage?.toString().includes(query) ||
-      transformer.input_parameters?.secondary_voltage?.toString().includes(query)
-    );
-  });
+ {/* Quick Actions */}
+ <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.25rem', marginBottom: '2.5rem' }}>
+ {[
+ { to: '/new-calculation?type=CT', icon: '', title: 'Current Transformer', desc: 'Design & calculate CT specs with precision', color: '#3b82f6', grad: 'linear-gradient(135deg, #3b82f6, #1d4ed8)' },
+ { to: '/new-calculation?type=PT', icon: '', title: 'Potential Transformer', desc: 'Compute PT parameters and accuracy class', color: '#10b981', grad: 'linear-gradient(135deg, #10b981, #047857)' },
+ { to: '/new-calculation?type=POWER', icon: '', title: 'Power Transformer', desc: 'Full power transformer design calculations', color: '#f59e0b', grad: 'linear-gradient(135deg, #f59e0b, #b45309)' },
+ { to: '/3d-models', icon: '', title: '3D Visualization', desc: 'Interactive 3D transformer models', color: '#8e76ff', grad: 'linear-gradient(135deg, #8e76ff, #6d28d9)' },
+ ].map(item => (
+ <Link key={item.to} to={item.to} style={{ textDecoration: 'none' }}>
+ <div style={{ background: 'rgba(26,31,58,0.6)', backdropFilter: 'blur(12px)', border: `1px solid ${item.color}33`, borderRadius: 20, padding: '1.5rem', transition: 'all 0.3s', cursor: 'pointer' }}
+ onMouseEnter={e => { e.currentTarget.style.borderColor = item.color; e.currentTarget.style.transform = 'translateY(-4px)'; e.currentTarget.style.boxShadow = `0 12px 40px ${item.color}33`; }}
+ onMouseLeave={e => { e.currentTarget.style.borderColor = `${item.color}33`; e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = 'none'; }}>
+ <div style={{ width: 48, height: 48, background: item.grad, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.5rem', marginBottom: '1rem', boxShadow: `0 0 20px ${item.color}44` }}>
+ {item.icon}
+ </div>
+ <div style={{ fontSize: '1rem', fontWeight: 800, color: '#e0e7ff', marginBottom: 6 }}>{item.title}</div>
+ <div style={{ fontSize: '0.85rem', color: '#475569', lineHeight: 1.5 }}>{item.desc}</div>
+ <div style={{ marginTop: '1rem', color: item.color, fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>Start →</div>
+ </div>
+ </Link>
+ ))}
+ </div>
 
-  return (
-    <div>
-      {/* Notifications Bar */}
-      {notifications.length > 0 && (
-        <div className="mb-6 space-y-2">
-          {notifications.map((notif) => (
-            <div
-              key={notif.id}
-              className={`flex items-center justify-between p-4 rounded-lg border-l-4 ${
-                notif.type === 'success' ? 'bg-green-50 border-green-500' :
-                notif.type === 'error' ? 'bg-red-50 border-red-500' :
-                'bg-blue-50 border-blue-500'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <span className="text-2xl">
-                  {notif.type === 'success' ? '✅' : notif.type === 'error' ? '❌' : 'ℹ️'}
-                </span>
-                <div>
-                  <p className="font-medium text-gray-800">{notif.message}</p>
-                  <p className="text-xs text-gray-500">{notif.time}</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setNotifications(notifications.filter(n => n.id !== notif.id))}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                ✕
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
+ {/* Recent Calculations */}
+ <Card>
+ <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: 12 }}>
+ <div>
+ <div style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.12em', color: '#00d9ff', marginBottom: 4 }}>Recent Activity</div>
+ <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 800, color: '#e0e7ff' }}>Latest Calculations</h2>
+ </div>
+ <Link to="/history" style={{ color: '#00d9ff', fontWeight: 700, fontSize: '0.85rem', textDecoration: 'none', padding: '8px 16px', border: '1px solid rgba(0,217,255,0.3)', borderRadius: 10, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+ View All →
+ </Link>
+ </div>
 
-      {/* Welcome Section with Quick Search */}
-      <div className="mb-8 flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
-        <div className="flex-1">
-          <h1 className="text-3xl font-bold text-gray-800">
-            Welcome back, {user?.name}! 👋
-          </h1>
-          <p className="text-gray-600 mt-2">
-            Start calculating transformer parameters or view your history.
-          </p>
-        </div>
-        
-        {/* Search Bar */}
-        <div className="relative w-full sm:w-80">
-          <input
-            type="text"
-            placeholder="🔍 Search transformers..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="input pl-10 pr-4"
-          />
-          <div className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
-            🔍
-          </div>
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-            >
-              ✕
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Quick Actions */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <Link
-          to="/new-calculation?type=CT"
-          className="card hover:shadow-lg transition-shadow border-l-4 border-blue-500"
-        >
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mr-4">
-              <svg
-                className="w-6 h-6 text-blue-600"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M13 10V3L4 14h7v7l9-11h-7z"
-                />
-              </svg>
-            </div>
-            <div>
-              <h3 className="text-lg font-semibold text-gray-800">Current Transformer</h3>
-              <p className="text-sm text-gray-600">Calculate CT parameters</p>
-            </div>
-          </div>
-        </Link>
-
-        <Link
-          to="/new-calculation?type=PT"
-          className="card hover:shadow-lg transition-shadow border-l-4 border-green-500"
-        >
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mr-4">
-              <svg
-                className="w-6 h-6 text-green-600"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M13 10V3L4 14h7v7l9-11h-7z"
-                />
-              </svg>
-            </div>
-            <div>
-              <h3 className="text-lg font-semibold text-gray-800">Potential Transformer</h3>
-              <p className="text-sm text-gray-600">Calculate PT parameters</p>
-            </div>
-          </div>
-        </Link>
-
-        <Link
-          to="/3d-models"
-          className="card hover:shadow-lg transition-shadow border-l-4 border-purple-500"
-        >
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mr-4">
-              <svg
-                className="w-6 h-6 text-purple-600"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"
-                />
-              </svg>
-            </div>
-            <div>
-              <h3 className="text-lg font-semibold text-gray-800">3D Models</h3>
-              <p className="text-sm text-gray-600">Interactive transformer visualization</p>
-            </div>
-          </div>
-        </Link>
-      </div>
-
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <div className="card text-center hover:shadow-xl transition-shadow cursor-pointer transform hover:scale-105 duration-200">
-          <div className="text-5xl mb-2">📊</div>
-          <p className="text-4xl font-bold text-primary-600">{stats.totalCalculations}</p>
-          <p className="text-gray-600 mt-1">Total Calculations</p>
-          <div className="mt-2 text-xs text-green-600">↗ +12% this week</div>
-        </div>
-        <div className="card text-center hover:shadow-xl transition-shadow cursor-pointer transform hover:scale-105 duration-200">
-          <div className="text-5xl mb-2">⚡</div>
-          <p className="text-4xl font-bold text-blue-600">{stats.ctCount}</p>
-          <p className="text-gray-600 mt-1">Current Transformers</p>
-          <div className="mt-2 text-xs text-blue-600">Most popular</div>
-        </div>
-        <div className="card text-center hover:shadow-xl transition-shadow cursor-pointer transform hover:scale-105 duration-200">
-          <div className="text-5xl mb-2">🔌</div>
-          <p className="text-4xl font-bold text-green-600">{stats.ptCount}</p>
-          <p className="text-gray-600 mt-1">Potential Transformers</p>
-          <div className="mt-2 text-xs text-gray-500">Active projects</div>
-        </div>
-        <div className="card text-center hover:shadow-xl transition-shadow cursor-pointer transform hover:scale-105 duration-200">
-          <div className="text-5xl mb-2">🎯</div>
-          <p className="text-4xl font-bold text-purple-600">98%</p>
-          <p className="text-gray-600 mt-1">Accuracy Rate</p>
-          <div className="mt-2 text-xs text-purple-600">ML Predictions</div>
-        </div>
-      </div>
-
-      {/* Recent Calculations */}
-      <div className="card">
-        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-4 gap-3">
-          <h2 className="text-xl font-semibold text-gray-800">Recent Calculations</h2>
-          <div className="flex items-center gap-2">
-            {/* View Toggle */}
-            <div className="flex gap-1 bg-gray-100 p-1 rounded-lg">
-              <button
-                onClick={() => setViewMode('grid')}
-                className={`px-3 py-1 rounded text-sm ${viewMode === 'grid' ? 'bg-white shadow' : ''}`}
-              >
-                📊 Grid
-              </button>
-              <button
-                onClick={() => setViewMode('list')}
-                className={`px-3 py-1 rounded text-sm ${viewMode === 'list' ? 'bg-white shadow' : ''}`}
-              >
-                📋 List
-              </button>
-            </div>
-            <Link to="/history" className="text-primary-600 hover:text-primary-700 text-sm font-medium">
-              View All →
-            </Link>
-          </div>
-        </div>
-
-        {filteredTransformers.length === 0 ? (
-          <div className="text-center py-12">
-            <div className="text-6xl mb-4">📊</div>
-            <p className="text-gray-500 mb-4">No calculations found</p>
-            <Link to="/new-calculation" className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors inline-block">
-              Start Your First Calculation
-            </Link>
-          </div>
-        ) : viewMode === 'list' ? (
-          <div className="table-container">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Type</th>
-                  <th>Rating</th>
-                  <th>Created</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredTransformers.map((transformer) => (
-                  <tr key={transformer.id}>
-                    <td>
-                      <span className={`badge ${transformer.type === 'CT' ? 'badge-ct' : 'badge-pt'}`}>
-                        {transformer.type === 'POWER' && '⚡ '}
-                        {transformer.type === 'CT' && '🔌 '}
-                        {transformer.type === 'PT' && '📊 '}
-                        {transformer.type}
-                      </span>
-                    </td>
-                    <td>
-                      {transformer.type === 'CT'
-                        ? `${transformer.input_parameters?.primary_current || 'N/A'}A/${transformer.input_parameters?.secondary_current || 'N/A'}A`
-                        : `${transformer.input_parameters?.primary_voltage || 'N/A'}V/${transformer.input_parameters?.secondary_voltage || 'N/A'}V`
-                      }
-                    </td>
-                    <td>{new Date(transformer.created_at).toLocaleDateString()}</td>
-                    <td>
-                      <Link
-                        to={`/result/${transformer.id}`}
-                        className="text-primary-600 hover:text-primary-800 font-medium"
-                      >
-                        View Details →
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredTransformers.map((transformer) => (
-              <Link
-                key={transformer.id}
-                to={`/result/${transformer.id}`}
-                className="bg-gradient-to-br from-white to-gray-50 rounded-lg p-5 hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1 border border-gray-200"
-              >
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-3xl">
-                    {transformer.type === 'POWER' && '⚡'}
-                    {transformer.type === 'CT' && '🔌'}
-                    {transformer.type === 'PT' && '📊'}
-                  </span>
-                  <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-                    transformer.type === 'POWER' ? 'bg-blue-500 text-white' :
-                    transformer.type === 'CT' ? 'bg-green-500 text-white' :
-                    'bg-purple-500 text-white'
-                  }`}>
-                    {transformer.type}
-                  </span>
-                </div>
-                
-                <h3 className="font-bold text-lg text-gray-800 mb-2">
-                  {transformer.type} Transformer
-                </h3>
-                
-                <div className="space-y-2 text-sm text-gray-600 mb-4">
-                  <div className="flex justify-between">
-                    <span>Rating:</span>
-                    <strong>
-                      {transformer.type === 'CT'
-                        ? `${transformer.input_parameters?.primary_current || 'N/A'}A/${transformer.input_parameters?.secondary_current || 'N/A'}A`
-                        : `${transformer.input_parameters?.primary_voltage || 'N/A'}V/${transformer.input_parameters?.secondary_voltage || 'N/A'}V`
-                      }
-                    </strong>
-                  </div>
-                </div>
-                
-                <div className="flex items-center justify-between pt-3 border-t border-gray-200">
-                  <span className="text-xs text-gray-500">
-                    {new Date(transformer.created_at).toLocaleDateString()}
-                  </span>
-                  <span className="text-indigo-600 font-medium text-sm">
-                    View Details →
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Quick Info */}
-      <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="card bg-gradient-to-br from-blue-50 to-blue-100">
-          <h3 className="text-lg font-semibold text-blue-800 mb-2">🔧 ML-Powered Predictions</h3>
-          <p className="text-blue-700 text-sm">
-            Our machine learning models predict phase and ratio errors based on historical transformer data,
-            helping you optimize your designs.
-          </p>
-        </div>
-        <div className="card bg-gradient-to-br from-green-50 to-green-100">
-          <h3 className="text-lg font-semibold text-green-800 mb-2">📐 3D Visualization</h3>
-          <p className="text-green-700 text-sm">
-            View dynamic 3D models of your transformers that update based on your design parameters.
-            Perfect for presentations and documentation.
-          </p>
-        </div>
-      </div>
-
-      {/* Pro Tips Banner */}
-      {showTips && (
-        <div className="mt-8 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 rounded-xl p-6 text-white relative overflow-hidden">
-          <div className="absolute top-0 right-0 text-9xl opacity-10">💡</div>
-          <button
-            onClick={() => setShowTips(false)}
-            className="absolute top-4 right-4 text-white/80 hover:text-white"
-          >
-            ✕
-          </button>
-          <h3 className="text-2xl font-bold mb-2">🚀 Pro Tips</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-            <div className="bg-white/10 backdrop-blur-sm rounded-lg p-4">
-              <div className="text-yellow-300 font-bold mb-1">⌨️ Keyboard Shortcuts</div>
-              <div className="text-sm">Press <kbd className="px-2 py-1 bg-white/20 rounded">Ctrl+/</kbd> to see all shortcuts</div>
-            </div>
-            <div className="bg-white/10 backdrop-blur-sm rounded-lg p-4">
-              <div className="text-green-300 font-bold mb-1">🎯 Quick Search</div>
-              <div className="text-sm">Press <kbd className="px-2 py-1 bg-white/20 rounded">Ctrl+K</kbd> to focus search</div>
-            </div>
-            <div className="bg-white/10 backdrop-blur-sm rounded-lg p-4">
-              <div className="text-blue-300 font-bold mb-1">📊 View Modes</div>
-              <div className="text-sm">Switch between grid and list views for better organization</div>
-            </div>
-            <div className="bg-white/10 backdrop-blur-sm rounded-lg p-4">
-              <div className="text-purple-300 font-bold mb-1">💾 Save Presets</div>
-              <div className="text-sm">Save your favorite 3D configurations for quick access</div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Keyboard Shortcuts Modal */}
-      {showShortcuts && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setShowShortcuts(false)}>
-          <div className="bg-white rounded-xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold text-gray-800">⌨️ Keyboard Shortcuts</h2>
-              <button
-                onClick={() => setShowShortcuts(false)}
-                className="text-gray-400 hover:text-gray-600 text-2xl"
-              >
-                ✕
-              </button>
-            </div>
-            
-            <div className="space-y-6">
-              <div>
-                <h3 className="font-semibold text-lg text-gray-700 mb-3">Navigation</h3>
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-                    <span>New Calculation</span>
-                    <kbd className="px-3 py-1 bg-gray-200 rounded font-mono text-sm">Ctrl + N</kbd>
-                  </div>
-                  <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-                    <span>Focus Search</span>
-                    <kbd className="px-3 py-1 bg-gray-200 rounded font-mono text-sm">Ctrl + K</kbd>
-                  </div>
-                  <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-                    <span>Open This Menu</span>
-                    <kbd className="px-3 py-1 bg-gray-200 rounded font-mono text-sm">Ctrl + /</kbd>
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <h3 className="font-semibold text-lg text-gray-700 mb-3">3D Viewer</h3>
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-                    <span>Take Screenshot</span>
-                    <kbd className="px-3 py-1 bg-gray-200 rounded font-mono text-sm">S</kbd>
-                  </div>
-                  <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-                    <span>Toggle Fullscreen</span>
-                    <kbd className="px-3 py-1 bg-gray-200 rounded font-mono text-sm">F</kbd>
-                  </div>
-                  <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-                    <span>Reset View</span>
-                    <kbd className="px-3 py-1 bg-gray-200 rounded font-mono text-sm">R</kbd>
-                  </div>
-                  <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-                    <span>Toggle Auto-Rotate</span>
-                    <kbd className="px-3 py-1 bg-gray-200 rounded font-mono text-sm">Space</kbd>
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <h3 className="font-semibold text-lg text-gray-700 mb-3">General</h3>
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-                    <span>Escape/Cancel</span>
-                    <kbd className="px-3 py-1 bg-gray-200 rounded font-mono text-sm">Esc</kbd>
-                  </div>
-                  <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-                    <span>Save/Submit</span>
-                    <kbd className="px-3 py-1 bg-gray-200 rounded font-mono text-sm">Ctrl + Enter</kbd>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-6 p-4 bg-blue-50 rounded-lg">
-              <p className="text-sm text-blue-800">
-                💡 <strong>Tip:</strong> Press <kbd className="px-2 py-1 bg-blue-100 rounded text-xs">?</kbd> on any page to see context-specific shortcuts!
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+ {recent.length === 0 ? (
+ <div style={{ textAlign: 'center', padding: '3rem 0' }}>
+ <div style={{ fontSize: '4rem', marginBottom: '1rem' }}></div>
+ <p style={{ color: '#475569', marginBottom: '1.5rem' }}>No calculations yet. Start your first one!</p>
+ <Link to="/new-calculation" style={{ background: 'linear-gradient(135deg,#00d9ff,#8e76ff)', color: '#0a0e27', fontWeight: 900, padding: '12px 28px', borderRadius: 12, textDecoration: 'none', textTransform: 'uppercase', letterSpacing: '0.08em', fontSize: '0.9rem' }}>
+ New Calculation
+ </Link>
+ </div>
+ ) : (
+ <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1rem' }}>
+ {recent.map(t => {
+ const type = t.type || t.transformer_type || 'N/A';
+ const color = typeColor(type);
+ const bg = typeBg(type);
+ const rating = type === 'CT'
+ ? `${t.ct_ratios?.[0]?.primary_current || t.input_parameters?.primary_current || 'N/A'}A / ${t.ct_ratios?.[0]?.secondary_current || t.input_parameters?.secondary_current || 'N/A'}A`
+ : type === 'POWER'
+ ? `${t.transformer_rating || 'N/A'} kVA`
+ : `${t.primary_voltage || t.input_parameters?.primary_voltage || 'N/A'}V / ${t.secondary_voltage || t.input_parameters?.secondary_voltage || 'N/A'}V`;
+ return (
+ <Link key={t.id} to={`/result/${t.id}`} style={{ textDecoration: 'none' }}>
+ <div style={{ background: bg, border: `1px solid ${color}33`, borderRadius: 16, padding: '1.25rem', transition: 'all 0.25s', cursor: 'pointer' }}
+ onMouseEnter={e => { e.currentTarget.style.borderColor = color; e.currentTarget.style.transform = 'translateY(-3px)'; }}
+ onMouseLeave={e => { e.currentTarget.style.borderColor = `${color}33`; e.currentTarget.style.transform = 'none'; }}>
+ <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
+ <span style={{ background: `${color}22`, color, border: `1px solid ${color}55`, borderRadius: 50, padding: '4px 12px', fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em' }}>{type}</span>
+ <span style={{ color: '#334155', fontSize: '0.75rem' }}>{new Date(t.created_at).toLocaleDateString()}</span>
+ </div>
+ <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#e0e7ff', marginBottom: 4 }}>{type} Transformer</div>
+ <div style={{ fontSize: '0.85rem', color: '#64748b', fontFamily: 'monospace' }}>{rating}</div>
+ <div style={{ marginTop: '0.75rem', color, fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>View Details →</div>
+ </div>
+ </Link>
+ );
+ })}
+ </div>
+ )}
+ </Card>
+ </div>
+ );
 };
 
 export default Dashboard;
-

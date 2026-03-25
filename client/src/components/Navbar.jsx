@@ -1,190 +1,107 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+
+const S = {
+  nav: {
+    position: 'sticky', top: 0, zIndex: 50,
+    background: 'rgba(5, 8, 17, 0.85)',
+    backdropFilter: 'blur(20px)',
+    borderBottom: '1px solid #1a1f3a',
+    boxShadow: '0 4px 30px rgba(0,0,0,0.4)',
+  },
+  inner: { maxWidth: 1280, margin: '0 auto', padding: '0 1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 64 },
+  logo: { display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' },
+  logoIcon: { width: 38, height: 38, background: 'linear-gradient(135deg, #00d9ff, #8e76ff)', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 20px rgba(0,217,255,0.4)' },
+  logoText: { fontSize: '1.2rem', fontWeight: 900, background: 'linear-gradient(135deg, #00d9ff, #8e76ff)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' },
+  navLinks: { display: 'flex', alignItems: 'center', gap: 4 },
+  link: { padding: '6px 14px', borderRadius: 8, fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', textDecoration: 'none', color: '#a5b4fc', transition: 'all 0.2s' },
+  linkActive: { color: '#00d9ff', background: 'rgba(0,217,255,0.12)', boxShadow: '0 0 12px rgba(0,217,255,0.2)' },
+  avatar: { width: 36, height: 36, borderRadius: '50%', background: 'linear-gradient(135deg, #00d9ff, #8e76ff)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, color: '#0a0e27', fontSize: '0.9rem', boxShadow: '0 0 14px rgba(0,217,255,0.4)' },
+  logoutBtn: { padding: '6px 16px', borderRadius: 8, background: 'rgba(255,0,110,0.12)', color: '#ff006e', border: '1px solid rgba(255,0,110,0.4)', fontWeight: 700, fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.08em', cursor: 'pointer', transition: 'all 0.2s' },
+  mobileMenu: { borderTop: '1px solid #1a1f3a', padding: '0.75rem 1rem' },
+  mobileLink: { display: 'block', padding: '10px 14px', borderRadius: 8, fontSize: '0.9rem', fontWeight: 600, textDecoration: 'none', color: '#a5b4fc', marginBottom: 4 },
+  hamburger: { background: 'none', border: 'none', cursor: 'pointer', color: '#a5b4fc', padding: 4 },
+};
 
 const Navbar = () => {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const isActive = (path) => location.pathname === path;
+  const linkStyle = (path) => ({ ...S.link, ...(isActive(path) ? S.linkActive : {}) });
+
+  const handleLogout = () => { logout(); navigate('/login'); };
+
+  const links = [
+    { to: '/dashboard', label: 'Dashboard' },
+    { to: '/new-calculation', label: 'Calculate' },
+    { to: '/history', label: 'History' },
+    { to: '/quotation', label: 'Quotation' },
+    { to: '/3d-models', label: '3D View' },
+  ];
 
   return (
-    <nav className="navbar">
-      <div className="container mx-auto px-4">
-        <div className="flex justify-between items-center h-16">
-          {/* Logo */}
-          <Link to="/" className="flex items-center space-x-2">
-            <div className="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-              <svg
-                className="w-6 h-6 text-white"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M13 10V3L4 14h7v7l9-11h-7z"
-                />
-              </svg>
-            </div>
-            <span className="text-xl font-bold text-gray-800">TransformerCalc</span>
-          </Link>
+    <nav style={S.nav}>
+      <div style={S.inner}>
+        <Link to="/" style={S.logo}>
+          <div style={S.logoIcon}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0a0e27" strokeWidth="2.5">
+              <path d="M13 10V3L4 14h7v7l9-11h-7z"/>
+            </svg>
+          </div>
+          <span style={S.logoText}>TransformerCalc</span>
+        </Link>
 
-          {/* Navigation Links */}
-          {isAuthenticated && (
-            <div className="hidden md:flex items-center space-x-1">
-              <Link
-                to="/dashboard"
-                className={`nav-link ${isActive('/dashboard') ? 'nav-link-active' : ''}`}
-              >
-                Dashboard
-              </Link>
-              <Link
-                to="/new-calculation"
-                className={`nav-link ${isActive('/new-calculation') ? 'nav-link-active' : ''}`}
-              >
-                New Calculation
-              </Link>
-              <Link
-                to="/history"
-                className={`nav-link ${isActive('/history') ? 'nav-link-active' : ''}`}
-              >
-                History
-              </Link>
-              <Link
-                to="/quotation"
-                className={`nav-link ${isActive('/quotation') ? 'nav-link-active' : ''}`}
-              >
-                Quotation
-              </Link>
-              <Link
-                to="/3d-models"
-                className={`nav-link ${isActive('/3d-models') ? 'nav-link-active' : ''}`}
-              >
-                3D Models
-              </Link>
-              {user?.role === 'admin' && (
-                <Link
-                  to="/admin"
-                  className={`nav-link ${isActive('/admin') ? 'nav-link-active' : ''}`}
-                >
-                  Admin
-                </Link>
-              )}
+        {isAuthenticated && (
+          <div style={{...S.navLinks, display: 'flex'}} className="hidden-mobile">
+            {links.map(l => <Link key={l.to} to={l.to} style={linkStyle(l.to)}>{l.label}</Link>)}
+            {user?.role === 'admin' && <Link to="/admin" style={linkStyle('/admin')}>Admin</Link>}
+          </div>
+        )}
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          {isAuthenticated ? (
+            <>
+              <div style={{ textAlign: 'right', display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#e0e7ff' }}>{user?.name}</span>
+                  <span style={{ fontSize: '0.65rem', color: '#8e76ff', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{user?.role}</span>
+                </div>
+                <div style={S.avatar}>{user?.name?.charAt(0).toUpperCase()}</div>
+              </div>
+              <button style={S.logoutBtn} onClick={handleLogout}
+                onMouseEnter={e => { e.target.style.background='#ff006e'; e.target.style.color='white'; }}
+                onMouseLeave={e => { e.target.style.background='rgba(255,0,110,0.12)'; e.target.style.color='#ff006e'; }}>
+                Logout
+              </button>
+            </>
+          ) : (
+            <div style={{ display: 'flex', gap: 8 }}>
+              <Link to="/login" style={{ ...S.logoutBtn, textDecoration: 'none', padding: '6px 16px', display: 'flex', alignItems: 'center' }}>Login</Link>
+              <Link to="/register" style={{ ...S.link, background: 'linear-gradient(135deg,#00d9ff,#8e76ff)', color: '#0a0e27', padding: '6px 16px', textDecoration: 'none', display: 'flex', alignItems: 'center' }}>Sign Up</Link>
             </div>
           )}
-
-          {/* User Menu */}
-          <div className="flex items-center space-x-4">
-            {isAuthenticated ? (
-              <>
-                <div className="hidden md:flex items-center space-x-3">
-                  <div className="text-right">
-                    <p className="text-sm font-medium text-gray-800">{user?.name}</p>
-                    <p className="text-xs text-gray-500 capitalize">{user?.role}</p>
-                  </div>
-                  <div className="w-10 h-10 bg-primary-100 rounded-full flex items-center justify-center">
-                    <span className="text-primary-600 font-semibold">
-                      {user?.name?.charAt(0).toUpperCase()}
-                    </span>
-                  </div>
-                </div>
-                <button
-                  onClick={handleLogout}
-                  className="btn btn-secondary text-sm"
-                >
-                  Logout
-                </button>
-              </>
-            ) : (
-              <div className="flex items-center space-x-2">
-                <Link to="/login" className="btn btn-secondary text-sm">
-                  Login
-                </Link>
-                <Link to="/register" className="btn btn-primary text-sm">
-                  Sign Up
-                </Link>
-              </div>
-            )}
-          </div>
+          {isAuthenticated && (
+            <button style={S.hamburger} onClick={() => setMobileOpen(!mobileOpen)} className="show-mobile">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                {mobileOpen ? <path d="M18 6L6 18M6 6l12 12"/> : <path d="M3 12h18M3 6h18M3 18h18"/>}
+              </svg>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Mobile Menu */}
-      {isAuthenticated && (
-        <div className="md:hidden border-t">
-          <div className="px-2 pt-2 pb-3 space-y-1">
-            <Link
-              to="/dashboard"
-              className={`block px-3 py-2 rounded-md text-base font-medium ${
-                isActive('/dashboard')
-                  ? 'bg-primary-50 text-primary-600'
-                  : 'text-gray-600 hover:bg-gray-50'
-              }`}
-            >
-              Dashboard
+      {mobileOpen && isAuthenticated && (
+        <div style={S.mobileMenu}>
+          {links.map(l => (
+            <Link key={l.to} to={l.to} style={{ ...S.mobileLink, ...(isActive(l.to) ? { color: '#00d9ff', background: 'rgba(0,217,255,0.1)' } : {}) }} onClick={() => setMobileOpen(false)}>
+              {l.label}
             </Link>
-            <Link
-              to="/new-calculation"
-              className={`block px-3 py-2 rounded-md text-base font-medium ${
-                isActive('/new-calculation')
-                  ? 'bg-primary-50 text-primary-600'
-                  : 'text-gray-600 hover:bg-gray-50'
-              }`}
-            >
-              New Calculation
-            </Link>
-            <Link
-              to="/history"
-              className={`block px-3 py-2 rounded-md text-base font-medium ${
-                isActive('/history')
-                  ? 'bg-primary-50 text-primary-600'
-                  : 'text-gray-600 hover:bg-gray-50'
-              }`}
-            >
-              History
-            </Link>
-            <Link
-              to="/quotation"
-              className={`block px-3 py-2 rounded-md text-base font-medium ${
-                isActive('/quotation')
-                  ? 'bg-primary-50 text-primary-600'
-                  : 'text-gray-600 hover:bg-gray-50'
-              }`}
-            >
-              Quotation
-            </Link>
-            <Link
-              to="/3d-models"
-              className={`block px-3 py-2 rounded-md text-base font-medium ${
-                isActive('/3d-models')
-                  ? 'bg-primary-50 text-primary-600'
-                  : 'text-gray-600 hover:bg-gray-50'
-              }`}
-            >
-              3D Models
-            </Link>
-            {user?.role === 'admin' && (
-              <Link
-                to="/admin"
-                className={`block px-3 py-2 rounded-md text-base font-medium ${
-                  isActive('/admin')
-                    ? 'bg-primary-50 text-primary-600'
-                    : 'text-gray-600 hover:bg-gray-50'
-                }`}
-              >
-                Admin
-              </Link>
-            )}
-          </div>
+          ))}
+          {user?.role === 'admin' && <Link to="/admin" style={S.mobileLink} onClick={() => setMobileOpen(false)}>Admin</Link>}
         </div>
       )}
     </nav>
@@ -192,4 +109,3 @@ const Navbar = () => {
 };
 
 export default Navbar;
-

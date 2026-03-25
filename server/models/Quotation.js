@@ -14,10 +14,10 @@ const { query, queryOne, insert, pool } = require('../config/database');
  */
 const createQuotation = async (quotationData) => {
     const connection = await pool.getConnection();
-    
+
     try {
         await connection.beginTransaction();
-        
+
         const {
             quotationNumber,
             specificationId,
@@ -29,10 +29,10 @@ const createQuotation = async (quotationData) => {
             createdBy,
             notes
         } = quotationData;
-        
+
         // Calculate totals
         const materialSubtotal = materials.reduce((sum, m) => sum + m.total_price, 0);
-        
+
         // Insert quotation
         const quotationSql = `
             INSERT INTO quotations (
@@ -42,7 +42,7 @@ const createQuotation = async (quotationData) => {
                 status, created_by
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)
         `;
-        
+
         const quotationValues = [
             quotationNumber,
             specificationId,
@@ -59,10 +59,10 @@ const createQuotation = async (quotationData) => {
             notes || null,
             createdBy
         ];
-        
+
         const quotationResult = await connection.execute(quotationSql, quotationValues);
         const quotationId = quotationResult[0].insertId;
-        
+
         // Insert quotation materials
         const materialSql = `
             INSERT INTO quotation_materials (
@@ -70,7 +70,7 @@ const createQuotation = async (quotationData) => {
                 quantity, unit, unit_price, total_price
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         `;
-        
+
         for (const material of materials) {
             await connection.execute(materialSql, [
                 quotationId,
@@ -83,23 +83,23 @@ const createQuotation = async (quotationData) => {
                 material.total_price
             ]);
         }
-        
+
         // Log history
         const historySql = `
             INSERT INTO quotation_history (quotation_id, action, changes, performed_by)
             VALUES (?, 'created', ?, ?)
         `;
-        
+
         await connection.execute(historySql, [
             quotationId,
             JSON.stringify({ quotationNumber, totalAmount }),
             createdBy
         ]);
-        
+
         await connection.commit();
-        
+
         return await findById(quotationId);
-        
+
     } catch (error) {
         await connection.rollback();
         throw error;
@@ -143,11 +143,11 @@ const findById = async (id) => {
          WHERE q.id = ?`,
         [id]
     );
-    
+
     if (!quotation) {
         return null;
     }
-    
+
     // Parse JSON fields if they are strings
     if (quotation.ct_ratios && typeof quotation.ct_ratios === 'string') {
         try {
@@ -157,7 +157,7 @@ const findById = async (id) => {
             quotation.ct_ratios = null;
         }
     }
-    
+
     if (quotation.burden && typeof quotation.burden === 'string') {
         try {
             quotation.burden = JSON.parse(quotation.burden);
@@ -166,7 +166,7 @@ const findById = async (id) => {
             quotation.burden = null;
         }
     }
-    
+
     if (quotation.accuracy_class && typeof quotation.accuracy_class === 'string') {
         try {
             quotation.accuracy_class = JSON.parse(quotation.accuracy_class);
@@ -175,13 +175,13 @@ const findById = async (id) => {
             quotation.accuracy_class = null;
         }
     }
-    
+
     // Get materials
     const materials = await query(
         'SELECT * FROM quotation_materials WHERE quotation_id = ? ORDER BY id',
         [id]
     );
-    
+
     return {
         ...quotation,
         materials
@@ -222,11 +222,11 @@ const findByNumber = async (quotationNumber) => {
          WHERE q.quotation_number = ?`,
         [quotationNumber]
     );
-    
+
     if (!quotation) {
         return null;
     }
-    
+
     // Parse JSON fields if they are strings
     if (quotation.ct_ratios && typeof quotation.ct_ratios === 'string') {
         try {
@@ -236,7 +236,7 @@ const findByNumber = async (quotationNumber) => {
             quotation.ct_ratios = null;
         }
     }
-    
+
     if (quotation.burden && typeof quotation.burden === 'string') {
         try {
             quotation.burden = JSON.parse(quotation.burden);
@@ -245,7 +245,7 @@ const findByNumber = async (quotationNumber) => {
             quotation.burden = null;
         }
     }
-    
+
     if (quotation.accuracy_class && typeof quotation.accuracy_class === 'string') {
         try {
             quotation.accuracy_class = JSON.parse(quotation.accuracy_class);
@@ -254,12 +254,12 @@ const findByNumber = async (quotationNumber) => {
             quotation.accuracy_class = null;
         }
     }
-    
+
     const materials = await query(
         'SELECT * FROM quotation_materials WHERE quotation_id = ? ORDER BY id',
         [quotation.id]
     );
-    
+
     return {
         ...quotation,
         materials
@@ -278,11 +278,11 @@ const findByUser = async (userId, page = 1, limit = 10) => {
     const offset = (page - 1) * limit;
     const safeLimit = parseInt(limit);
     const safeOffset = parseInt(offset);
-    
+
     const quotations = await query(
         `SELECT q.id, q.quotation_number, q.total_amount, q.status, q.created_at, q.customer_name,
                 ts.transformer_type, ts.transformer_rating, ts.primary_voltage, ts.secondary_voltage, 
-                ts.phase, ts.core_type
+                ts.phase, ts.core_type, ts.cooling_type
          FROM quotations q
          JOIN transformer_specifications ts ON q.specification_id = ts.id
          WHERE q.created_by = ?
@@ -290,12 +290,12 @@ const findByUser = async (userId, page = 1, limit = 10) => {
          LIMIT ${safeLimit} OFFSET ${safeOffset}`,
         [userId]
     );
-    
+
     const countResult = await queryOne(
         'SELECT COUNT(*) as total FROM quotations WHERE created_by = ?',
         [userId]
     );
-    
+
     return {
         quotations,
         pagination: {
@@ -319,35 +319,35 @@ const findAll = async (page = 1, limit = 10, status = null) => {
     const offset = (page - 1) * limit;
     const safeLimit = parseInt(limit);
     const safeOffset = parseInt(offset);
-    
+
     let sql = `
         SELECT q.id, q.quotation_number, q.total_amount, q.status, q.created_at, q.customer_name,
                ts.transformer_type, ts.transformer_rating, ts.primary_voltage, ts.secondary_voltage, 
-               ts.phase, ts.core_type,
+               ts.phase, ts.core_type, ts.cooling_type,
                u.name as created_by_name
         FROM quotations q
         JOIN transformer_specifications ts ON q.specification_id = ts.id
         JOIN users u ON q.created_by = u.id
     `;
-    
+
     const params = [];
-    
+
     if (status) {
         sql += ' WHERE q.status = ?';
         params.push(status);
     }
-    
+
     sql += ` ORDER BY q.created_at DESC LIMIT ${safeLimit} OFFSET ${safeOffset}`;
-    
+
     const quotations = await query(sql, params);
-    
+
     let countSql = 'SELECT COUNT(*) as total FROM quotations';
     if (status) {
         countSql += ' WHERE status = ?';
     }
-    
+
     const countResult = await queryOne(countSql, status ? [status] : []);
-    
+
     return {
         quotations,
         pagination: {
@@ -369,22 +369,22 @@ const findAll = async (page = 1, limit = 10, status = null) => {
  */
 const updateStatus = async (id, status, userId) => {
     const validStatuses = ['draft', 'final', 'approved', 'rejected'];
-    
+
     if (!validStatuses.includes(status)) {
         throw new Error('Invalid status');
     }
-    
+
     await query(
         'UPDATE quotations SET status = ? WHERE id = ?',
         [status, id]
     );
-    
+
     // Log history
     await query(
         'INSERT INTO quotation_history (quotation_id, action, changes, performed_by) VALUES (?, ?, ?, ?)',
         [id, 'status_changed', JSON.stringify({ status }), userId]
     );
-    
+
     return await findById(id);
 };
 
@@ -443,7 +443,7 @@ const createSpecification = async (specs) => {
                 ct_ratios, burden, accuracy_class
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `;
-        
+
         values = [
             'CT',
             frequency || 50,
@@ -465,7 +465,7 @@ const createSpecification = async (specs) => {
                 voltage_ratio, burden_va, accuracy_class_pt
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `;
-        
+
         values = [
             'PT',
             primaryVoltage || null,
@@ -483,10 +483,10 @@ const createSpecification = async (specs) => {
         sql = `
             INSERT INTO transformer_specifications (
                 transformer_type, transformer_rating, primary_voltage, secondary_voltage,
-                frequency, phase, core_type, winding_type
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                frequency, phase, core_type, winding_type, cooling_type
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         `;
-        
+
         values = [
             'POWER',
             rating || null,
@@ -495,7 +495,8 @@ const createSpecification = async (specs) => {
             frequency || 50,
             phase || '3',
             coreType || 'CRGO',
-            windingType || null
+            windingType || null,
+            coolingType || null
         ];
     }
 
@@ -536,16 +537,16 @@ const getStats = async (userId = null) => {
             SUM(total_amount) as total_value
         FROM quotations
     `;
-    
+
     const params = [];
-    
+
     if (userId) {
         sql += ' WHERE created_by = ?';
         params.push(userId);
     }
-    
+
     const stats = await queryOne(sql, params);
-    
+
     return {
         total_quotations: stats.total_quotations || 0,
         draft_count: stats.draft_count || 0,

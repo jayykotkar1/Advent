@@ -7,416 +7,203 @@ import 'jspdf-autotable';
 import Loading from '../components/Loading';
 import TransformerModel from '../components/TransformerModel';
 
+const InfoRow = ({ label, value, accent }) => (
+ <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid rgba(26,31,58,0.8)' }}>
+ <span style={{ color: '#475569', fontSize: '0.85rem', fontWeight: 600 }}>{label}</span>
+ <span style={{ fontWeight: 800, fontSize: '0.95rem', color: accent || '#e0e7ff' }}>{value}</span>
+ </div>
+);
+
+const ResultCard = ({ label, value, color }) => (
+ <div style={{ background: 'rgba(10,14,39,0.7)', border: `1px solid ${color || '#1a1f3a'}`, borderRadius: 14, padding: '1.25rem', textAlign: 'center', transition: 'all 0.25s' }}
+ onMouseEnter={e => { e.currentTarget.style.transform='translateY(-3px)'; e.currentTarget.style.boxShadow=`0 8px 30px ${color||'#00d9ff'}33`; }}
+ onMouseLeave={e => { e.currentTarget.style.transform='none'; e.currentTarget.style.boxShadow='none'; }}>
+ <div style={{ fontSize: '1.6rem', fontWeight: 900, background: `linear-gradient(135deg, ${color||'#00d9ff'}, ${color||'#8e76ff'}88)`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{value}</div>
+ <div style={{ color: '#475569', fontSize: '0.72rem', marginTop: 6, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{label}</div>
+ </div>
+);
+
 const ResultPage = () => {
-  const { id } = useParams();
-  const [transformer, setTransformer] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+ const { id } = useParams();
+ const [transformer, setTransformer] = useState(null);
+ const [loading, setLoading] = useState(true);
+ const [error, setError] = useState(null);
 
-  useEffect(() => {
-    const fetchTransformer = async () => {
-      try {
-        console.log('Fetching transformer with ID:', id);
-        const response = await transformerAPI.getById(id);
-        console.log('Transformer response:', response.data);
-        setTransformer(response.data.data);
-        setError(null);
-      } catch (error) {
-        console.error('Error fetching transformer:', error);
-        const message = error.response?.data?.message || 'Failed to load transformer';
-        setError(message);
-        toast.error(message);
-      } finally {
-        setLoading(false);
-      }
-    };
+ useEffect(() => {
+ const fetchTransformer = async () => {
+ try {
+ const response = await transformerAPI.getById(id);
+ setTransformer(response.data.data);
+ } catch (err) {
+ const msg = err.response?.data?.message || 'Failed to load transformer';
+ setError(msg);
+ toast.error(msg);
+ } finally {
+ setLoading(false);
+ }
+ };
+ id ? fetchTransformer() : (setError('No ID provided'), setLoading(false));
+ }, [id]);
 
-    if (id) {
-      fetchTransformer();
-    } else {
-      setError('No transformer ID provided');
-      setLoading(false);
-    }
-  }, [id]);
+ const generatePDF = () => {
+ const doc = new jsPDF();
+ const t = transformer;
+ doc.setFontSize(20); doc.setTextColor(37, 99, 235);
+ doc.text(`${t.type} Design Specification`, 105, 20, { align: 'center' });
+ doc.setFontSize(10); doc.setTextColor(100);
+ doc.text(`Generated on ${new Date().toLocaleString()}`, 105, 28, { align: 'center' });
+ doc.setFontSize(14); doc.setTextColor(0); doc.text('Input Parameters', 14, 45);
+ const inputParams = t.type === 'CT'
+ ? [['Primary Current', `${t.input_parameters.primary_current} A`],['Secondary Current', `${t.input_parameters.secondary_current} A`],['Burden', `${t.input_parameters.burden} VA`],['Accuracy Class', t.input_parameters.accuracy_class]]
+ : [['Primary Voltage', `${t.input_parameters.primary_voltage} V`],['Secondary Voltage', `${t.input_parameters.secondary_voltage} V`],['Burden', `${t.input_parameters.burden} VA`],['Accuracy Class', t.input_parameters.accuracy_class]];
+ doc.autoTable({ startY: 50, head: [['Parameter', 'Value']], body: inputParams, theme: 'striped', headStyles: { fillColor: [37, 99, 235] } });
+ const y = doc.lastAutoTable.finalY + 15;
+ doc.setFontSize(14); doc.text('Calculated Parameters', 14, y);
+ const calcParams = t.type === 'CT'
+ ? [['Current Ratio', `${t.calculated_parameters.current_ratio}:1`],['Rated VA', `${t.calculated_parameters.rated_va} VA`],['Efficiency', `${t.calculated_parameters.efficiency_percent}%`],['Core Losses', `${t.calculated_parameters.core_losses_w} W`],['Copper Losses', `${t.calculated_parameters.copper_losses_w} W`],['Total Losses', `${t.calculated_parameters.total_losses_w} W`]]
+ : [['Voltage Ratio', `${t.calculated_parameters.voltage_ratio}:1`],['Rated VA', `${t.calculated_parameters.rated_va} VA`],['Voltage Regulation', `${t.calculated_parameters.voltage_regulation_percent}%`],['Core Losses', `${t.calculated_parameters.core_losses_w} W`],['Copper Losses', `${t.calculated_parameters.copper_losses_w} W`],['Total Losses', `${t.calculated_parameters.total_losses_w} W`]];
+ doc.autoTable({ startY: y + 5, head: [['Parameter', 'Value']], body: calcParams, theme: 'striped', headStyles: { fillColor: [16, 185, 129] } });
+ doc.setFontSize(8); doc.setTextColor(150);
+ doc.text('Generated by TransformerCalc Platform', 105, 280, { align: 'center' });
+ doc.save(`${t.type}_design_${id}.pdf`);
+ toast.success('PDF downloaded!');
+ };
 
-  const generatePDF = () => {
-    const doc = new jsPDF();
-    const t = transformer;
+ if (loading) return <Loading />;
 
-    // Header
-    doc.setFontSize(20);
-    doc.setTextColor(37, 99, 235);
-    doc.text(`${t.type} Design Specification`, 105, 20, { align: 'center' });
+ if (error || !transformer) return (
+ <div style={{ textAlign: 'center', padding: '6rem 0' }}>
+ <div style={{ fontSize: '5rem', marginBottom: '1rem' }}>️</div>
+ <h2 style={{ color: '#e0e7ff', marginBottom: '0.5rem' }}>{error || 'Transformer Not Found'}</h2>
+ <p style={{ color: '#475569', marginBottom: '2rem' }}>There was an error loading the transformer data.</p>
+ <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
+ <Link to="/dashboard" className="btn btn-primary">Dashboard</Link>
+ <Link to="/history" className="btn btn-secondary">History</Link>
+ </div>
+ </div>
+ );
 
-    // Subtitle
-    doc.setFontSize(10);
-    doc.setTextColor(100);
-    doc.text(`Generated on ${new Date().toLocaleString()}`, 105, 28, { align: 'center' });
+ const t = transformer;
+ const prediction = t.predictions?.[0] || null;
+ const type = t.type || t.transformer_type;
+ const typeColor = type === 'CT' ? '#3b82f6' : type === 'PT' ? '#10b981' : '#f59e0b';
 
-    // Input Parameters Section
-    doc.setFontSize(14);
-    doc.setTextColor(0);
-    doc.text('Input Parameters', 14, 45);
+ return (
+ <div>
+ {/* Header */}
+ <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16, marginBottom: '2rem' }}>
+ <div>
+ <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
+ <span style={{ background: `${typeColor}22`, color: typeColor, border: `1px solid ${typeColor}55`, borderRadius: 50, padding: '4px 14px', fontSize: '0.72rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em' }}>{type}</span>
+ <span style={{ fontSize: '0.75rem', color: '#334155', fontFamily: 'monospace' }}>#{id}</span>
+ </div>
+ <h1 style={{ fontSize: 'clamp(1.8rem, 4vw, 2.5rem)', fontWeight: 900, margin: '0 0 0.5rem', background: 'linear-gradient(135deg, #e0e7ff, #a5b4fc)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+ Calculation Results
+ </h1>
+ <p style={{ color: '#475569', margin: 0 }}>{new Date(t.created_at).toLocaleString()}</p>
+ </div>
+ <div style={{ display: 'flex', gap: 10 }}>
+ <button onClick={generatePDF} className="btn btn-primary"> Download PDF</button>
+ <Link to="/new-calculation" className="btn btn-secondary">+ New Calc</Link>
+ </div>
+ </div>
 
-    const inputParams = t.type === 'CT'
-      ? [
-          ['Primary Current', `${t.input_parameters.primary_current} A`],
-          ['Secondary Current', `${t.input_parameters.secondary_current} A`],
-          ['Burden', `${t.input_parameters.burden} VA`],
-          ['Accuracy Class', t.input_parameters.accuracy_class],
-          ['Frequency', `${t.input_parameters.frequency} Hz`],
-          ['Core Material', ['Silicon Steel', 'Amorphous', 'Nanocrystalline'][t.input_parameters.core_material]],
-        ]
-      : [
-          ['Primary Voltage', `${t.input_parameters.primary_voltage} V`],
-          ['Secondary Voltage', `${t.input_parameters.secondary_voltage} V`],
-          ['Burden', `${t.input_parameters.burden} VA`],
-          ['Accuracy Class', t.input_parameters.accuracy_class],
-          ['Frequency', `${t.input_parameters.frequency} Hz`],
-          ['Insulation Type', ['Oil', 'Epoxy', 'SF6', 'Air'][t.input_parameters.insulation_type]],
-        ];
+ <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+ {/* Left: Results */}
+ <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+ {/* Input Params */}
+ <div className="card">
+ <div className="card-header">Input Parameters</div>
+ <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+ {type === 'CT' ? [
+ ['Primary Current', `${t.input_parameters?.primary_current || 'N/A'} A`, '#3b82f6'],
+ ['Secondary Current', `${t.input_parameters?.secondary_current || 'N/A'} A`, '#3b82f6'],
+ ['Burden', `${t.input_parameters?.burden || 'N/A'} VA`, '#00d9ff'],
+ ['Accuracy Class', t.input_parameters?.accuracy_class || 'N/A', '#8e76ff'],
+ ] : type === 'PT' ? [
+ ['Primary Voltage', `${(t.input_parameters?.primary_voltage||'N/A').toLocaleString()} V`, '#10b981'],
+ ['Secondary Voltage', `${t.input_parameters?.secondary_voltage || 'N/A'} V`, '#10b981'],
+ ['Burden', `${t.input_parameters?.burden || 'N/A'} VA`, '#00d9ff'],
+ ['Accuracy Class', t.input_parameters?.accuracy_class || 'N/A', '#8e76ff'],
+ ] : [
+ ['Rating', `${t.transformer_rating || 'N/A'} kVA`, '#f59e0b'],
+ ['Primary', `${(t.primary_voltage||'N/A').toLocaleString()} V`, '#f59e0b'],
+ ['Secondary', `${t.secondary_voltage || 'N/A'} V`, '#f59e0b'],
+ ['Phase', t.input_parameters?.phase || 'N/A', '#8e76ff'],
+ ].map(([label, value, color]) => <ResultCard key={label} label={label} value={value} color={color} />)}
+ </div>
+ </div>
 
-    doc.autoTable({
-      startY: 50,
-      head: [['Parameter', 'Value']],
-      body: inputParams,
-      theme: 'striped',
-      headStyles: { fillColor: [37, 99, 235] },
-    });
+ {/* Calculated */}
+ <div className="card">
+ <div className="card-header">Calculated Parameters</div>
+ <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+ {type === 'CT' ? [
+ [`${t.calculated_parameters?.current_ratio||'N/A'}:1`, 'Current Ratio', '#00d9ff'],
+ [`${t.calculated_parameters?.rated_va||'N/A'} VA`, 'Rated VA', '#8e76ff'],
+ [`${t.calculated_parameters?.efficiency_percent||'N/A'}%`, 'Efficiency', '#10b981'],
+ [`${t.calculated_parameters?.core_losses_w||'N/A'} W`, 'Core Losses', '#f59e0b'],
+ [`${t.calculated_parameters?.copper_losses_w||'N/A'} W`, 'Copper Losses', '#f59e0b'],
+ [`${t.calculated_parameters?.total_losses_w||'N/A'} W`, 'Total Losses', '#ef4444'],
+ ] : type === 'PT' ? [
+ [`${t.calculated_parameters?.voltage_ratio||'N/A'}:1`, 'Voltage Ratio', '#00d9ff'],
+ [`${t.calculated_parameters?.rated_va||'N/A'} VA`, 'Rated VA', '#8e76ff'],
+ [`${t.calculated_parameters?.voltage_regulation_percent||'N/A'}%`, 'Voltage Reg.', '#10b981'],
+ [`${t.calculated_parameters?.core_losses_w||'N/A'} W`, 'Core Losses', '#f59e0b'],
+ [`${t.calculated_parameters?.copper_losses_w||'N/A'} W`, 'Copper Losses', '#f59e0b'],
+ [`${t.calculated_parameters?.total_losses_w||'N/A'} W`, 'Total Losses', '#ef4444'],
+ ] : [
+ [`${t.calculated_parameters?.turns_ratio||'N/A'}:1`, 'Turns Ratio', '#00d9ff'],
+ [`${t.calculated_parameters?.core_area_sqm||'N/A'}`, 'Core Area (m²)', '#8e76ff'],
+ [`${t.calculated_parameters?.efficiency_percent||'N/A'}%`, 'Efficiency', '#10b981'],
+ [`${t.calculated_parameters?.total_losses_w||'N/A'} W`, 'Total Losses', '#ef4444'],
+ ].map(([value, label, color]) => <ResultCard key={label} label={label} value={value} color={color} />)}
+ </div>
+ </div>
 
-    // Calculated Parameters Section
-    const currentY = doc.lastAutoTable.finalY + 15;
-    doc.setFontSize(14);
-    doc.text('Calculated Parameters', 14, currentY);
+ {/* ML Predictions */}
+ <div className="card">
+ <div className="card-header">ML Predicted Errors</div>
+ {prediction ? (
+ <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+ <ResultCard label="Phase Error" value={`${prediction.phase_error.toFixed(6)}°`} color="#ef4444" />
+ <ResultCard label="Ratio Error" value={`${prediction.ratio_error.toFixed(6)}%`} color="#ef4444" />
+ </div>
+ ) : (
+ <p style={{ color: '#334155', textAlign: 'center', padding: '1.5rem 0', margin: 0 }}>Predictions not available for this type</p>
+ )}
+ </div>
+ </div>
 
-    const calcParams = t.type === 'CT'
-      ? [
-          ['Current Ratio', `${t.calculated_parameters.current_ratio}:1`],
-          ['Rated VA', `${t.calculated_parameters.rated_va} VA`],
-          ['Core Losses', `${t.calculated_parameters.core_losses_w} W`],
-          ['Copper Losses', `${t.calculated_parameters.copper_losses_w} W`],
-          ['Total Losses', `${t.calculated_parameters.total_losses_w} W`],
-          ['Efficiency', `${t.calculated_parameters.efficiency_percent}%`],
-        ]
-      : [
-          ['Voltage Ratio', `${t.calculated_parameters.voltage_ratio}:1`],
-          ['Rated VA', `${t.calculated_parameters.rated_va} VA`],
-          ['Core Losses', `${t.calculated_parameters.core_losses_w} W`],
-          ['Copper Losses', `${t.calculated_parameters.copper_losses_w} W`],
-          ['Total Losses', `${t.calculated_parameters.total_losses_w} W`],
-          ['Voltage Regulation', `${t.calculated_parameters.voltage_regulation_percent}%`],
-        ];
+ {/* Right: 3D + Summary */}
+ <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+ <div className="card">
+ <div className="card-header">3D Model</div>
+ <TransformerModel
+ type={type}
+ dimensions={type === 'CT' ? { primary_current: t.input_parameters?.primary_current||600, secondary_current: t.input_parameters?.secondary_current||5 }
+ : type === 'PT' ? { primary_voltage: t.input_parameters?.primary_voltage||11000, secondary_voltage: t.input_parameters?.secondary_voltage||110 }
+ : { rating: t.transformer_rating||100, primary_voltage: t.primary_voltage||11000, secondary_voltage: t.secondary_voltage||415 }} />
+ </div>
 
-    doc.autoTable({
-      startY: currentY + 5,
-      head: [['Parameter', 'Value']],
-      body: calcParams,
-      theme: 'striped',
-      headStyles: { fillColor: [16, 185, 129] },
-    });
+ <div className="card">
+ <div className="card-header">Summary</div>
+ <InfoRow label="Type" value={type === 'CT' ? 'Current Transformer' : type === 'PT' ? 'Potential Transformer' : 'Power Transformer'} accent={typeColor} />
+ <InfoRow label="Rating" value={`${t.calculated_parameters?.rated_va || t.transformer_rating || 'N/A'} ${t.type === 'POWER' ? 'kVA' : 'VA'}`} />
+ <InfoRow label="Ratio" value={type === 'CT' ? `${t.calculated_parameters?.current_ratio||'N/A'}:1` : type === 'PT' ? `${t.calculated_parameters?.voltage_ratio||'N/A'}:1` : `${t.calculated_parameters?.turns_ratio||'N/A'}:1`} />
+ <InfoRow label="Total Losses" value={`${t.calculated_parameters?.total_losses_w || 'N/A'} W`} />
+ <InfoRow label="Created" value={new Date(t.created_at).toLocaleDateString()} />
+ </div>
 
-    // Predictions Section
-    if (t.predictions && t.predictions.length > 0) {
-      const pred = t.predictions[0];
-      const predY = doc.lastAutoTable.finalY + 15;
-      doc.setFontSize(14);
-      doc.text('ML Predicted Errors', 14, predY);
-
-      const predData = [
-        ['Phase Error', `${pred.phase_error.toFixed(6)}°`],
-        ['Ratio Error', `${pred.ratio_error.toFixed(6)}%`],
-      ];
-
-      doc.autoTable({
-        startY: predY + 5,
-        head: [['Error Type', 'Predicted Value']],
-        body: predData,
-        theme: 'striped',
-        headStyles: { fillColor: [239, 68, 68] },
-      });
-    }
-
-    // Footer
-    doc.setFontSize(8);
-    doc.setTextColor(150);
-    doc.text(
-      'Generated by Instrument Transformer Calculator',
-      105,
-      280,
-      { align: 'center' }
-    );
-
-    // Save PDF
-    doc.save(`${t.type}_design_${id}.pdf`);
-    toast.success('PDF downloaded successfully!');
-  };
-
-  if (loading) {
-    return <Loading />;
-  }
-
-  if (error || !transformer) {
-    return (
-      <div className="text-center py-12">
-        <div className="max-w-md mx-auto">
-          <div className="text-6xl mb-4">⚠️</div>
-          <h2 className="text-2xl font-bold text-gray-800 mb-2">
-            {error || 'Transformer Not Found'}
-          </h2>
-          <p className="text-gray-600 mb-6">
-            {error 
-              ? 'There was an error loading the transformer data. Please try again.'
-              : 'The requested transformer could not be found.'}
-          </p>
-          <div className="flex gap-3 justify-center">
-            <Link to="/dashboard" className="btn btn-primary">
-              Back to Dashboard
-            </Link>
-            <Link to="/history" className="btn btn-secondary">
-              View History
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const t = transformer;
-  const prediction = t.predictions && t.predictions.length > 0 ? t.predictions[0] : null;
-
-  console.log('Rendering transformer:', t);
-  console.log('Transformer type:', t.type || t.transformer_type);
-  console.log('Input parameters:', t.input_parameters);
-  console.log('Calculated parameters:', t.calculated_parameters);
-
-  return (
-    <div className="max-w-6xl mx-auto">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <div className="flex items-center space-x-3">
-            <span className={`badge ${t.type === 'CT' ? 'badge-ct' : 'badge-pt'} text-sm`}>
-              {t.type}
-            </span>
-            <h1 className="text-3xl font-bold text-gray-800">Calculation Results</h1>
-          </div>
-          <p className="text-gray-600 mt-1">
-            Created on {new Date(t.created_at).toLocaleString()}
-          </p>
-        </div>
-        <div className="flex space-x-3">
-          <button onClick={generatePDF} className="btn btn-primary">
-            📄 Download PDF
-          </button>
-          <Link to="/new-calculation" className="btn btn-secondary">
-            + New Calculation
-          </Link>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* Results Section */}
-        <div className="space-y-6">
-          {/* Input Parameters */}
-          <div className="card">
-            <h2 className="card-header">Input Parameters</h2>
-            <div className="grid grid-cols-2 gap-4">
-              {t.type === 'CT' ? (
-                <>
-                  <div className="result-item">
-                    <div className="result-value">{t.input_parameters?.primary_current || 'N/A'}</div>
-                    <div className="result-label">Primary Current (A)</div>
-                  </div>
-                  <div className="result-item">
-                    <div className="result-value">{t.input_parameters?.secondary_current || 'N/A'}</div>
-                    <div className="result-label">Secondary Current (A)</div>
-                  </div>
-                  <div className="result-item">
-                    <div className="result-value">{t.input_parameters?.burden || 'N/A'}</div>
-                    <div className="result-label">Burden (VA)</div>
-                  </div>
-                  <div className="result-item">
-                    <div className="result-value">{t.input_parameters?.accuracy_class || 'N/A'}</div>
-                    <div className="result-label">Accuracy Class</div>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="result-item">
-                    <div className="result-value">
-                      {t.input_parameters?.primary_voltage?.toLocaleString() || 'N/A'}
-                    </div>
-                    <div className="result-label">Primary Voltage (V)</div>
-                  </div>
-                  <div className="result-item">
-                    <div className="result-value">{t.input_parameters?.secondary_voltage || 'N/A'}</div>
-                    <div className="result-label">Secondary Voltage (V)</div>
-                  </div>
-                  <div className="result-item">
-                    <div className="result-value">{t.input_parameters?.burden || 'N/A'}</div>
-                    <div className="result-label">Burden (VA)</div>
-                  </div>
-                  <div className="result-item">
-                    <div className="result-value">{t.input_parameters?.accuracy_class || 'N/A'}</div>
-                    <div className="result-label">Accuracy Class</div>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Calculated Parameters */}
-          <div className="card">
-            <h2 className="card-header">Calculated Parameters</h2>
-            <div className="result-grid">
-              {t.type === 'CT' ? (
-                <>
-                  <div className="result-item">
-                    <div className="result-value">{t.calculated_parameters?.current_ratio || 'N/A'}:1</div>
-                    <div className="result-label">Current Ratio</div>
-                  </div>
-                  <div className="result-item">
-                    <div className="result-value">{t.calculated_parameters?.rated_va || 'N/A'}</div>
-                    <div className="result-label">Rated VA</div>
-                  </div>
-                  <div className="result-item">
-                    <div className="result-value">{t.calculated_parameters?.efficiency_percent || 'N/A'}%</div>
-                    <div className="result-label">Efficiency</div>
-                  </div>
-                  <div className="result-item">
-                    <div className="result-value">{t.calculated_parameters?.core_losses_w || 'N/A'}</div>
-                    <div className="result-label">Core Losses (W)</div>
-                  </div>
-                  <div className="result-item">
-                    <div className="result-value">{t.calculated_parameters?.copper_losses_w || 'N/A'}</div>
-                    <div className="result-label">Copper Losses (W)</div>
-                  </div>
-                  <div className="result-item">
-                    <div className="result-value">{t.calculated_parameters?.total_losses_w || 'N/A'}</div>
-                    <div className="result-label">Total Losses (W)</div>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="result-item">
-                    <div className="result-value">{t.calculated_parameters?.voltage_ratio || 'N/A'}:1</div>
-                    <div className="result-label">Voltage Ratio</div>
-                  </div>
-                  <div className="result-item">
-                    <div className="result-value">{t.calculated_parameters?.rated_va || 'N/A'}</div>
-                    <div className="result-label">Rated VA</div>
-                  </div>
-                  <div className="result-item">
-                    <div className="result-value">{t.calculated_parameters?.voltage_regulation_percent || 'N/A'}%</div>
-                    <div className="result-label">Voltage Regulation</div>
-                  </div>
-                  <div className="result-item">
-                    <div className="result-value">{t.calculated_parameters?.core_losses_w || 'N/A'}</div>
-                    <div className="result-label">Core Losses (W)</div>
-                  </div>
-                  <div className="result-item">
-                    <div className="result-value">{t.calculated_parameters?.copper_losses_w || 'N/A'}</div>
-                    <div className="result-label">Copper Losses (W)</div>
-                  </div>
-                  <div className="result-item">
-                    <div className="result-value">{t.calculated_parameters?.total_losses_w || 'N/A'}</div>
-                    <div className="result-label">Total Losses (W)</div>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* ML Predictions */}
-          <div className="card">
-            <h2 className="card-header">ML Predicted Errors</h2>
-            {prediction ? (
-              <div className="result-grid">
-                <div className="result-item">
-                  <div className="result-value text-red-500">
-                    {prediction.phase_error.toFixed(6)}°
-                  </div>
-                  <div className="result-label">Phase Error</div>
-                </div>
-                <div className="result-item">
-                  <div className="result-value text-red-500">
-                    {prediction.ratio_error.toFixed(6)}%
-                  </div>
-                  <div className="result-label">Ratio Error</div>
-                </div>
-              </div>
-            ) : (
-              <div className="text-center py-4 text-gray-500">
-                Predictions not available
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* 3D Model Section */}
-        <div>
-          <div className="card">
-            <h2 className="card-header">3D Model</h2>
-            <TransformerModel
-              type={t.transformer_type || t.type}
-              dimensions={
-                (t.transformer_type === 'CT' || t.type === 'CT')
-                  ? {
-                      primary_current: t.input_parameters?.primary_current || t.primary_current || 600,
-                      secondary_current: t.input_parameters?.secondary_current || t.secondary_current || 5,
-                    }
-                  : (t.transformer_type === 'PT' || t.type === 'PT')
-                  ? {
-                      primary_voltage: t.input_parameters?.primary_voltage || t.primary_voltage || 11000,
-                      secondary_voltage: t.input_parameters?.secondary_voltage || t.secondary_voltage || 110,
-                    }
-                  : {
-                      rating: t.input_parameters?.rating || t.transformer_rating || 100,
-                      primary_voltage: t.input_parameters?.primary_voltage || t.primary_voltage || 11000,
-                      secondary_voltage: t.input_parameters?.secondary_voltage || t.secondary_voltage || 415,
-                    }
-              }
-            />
-          </div>
-
-          {/* Summary Card */}
-          <div className="card mt-4">
-            <h2 className="card-header">Summary</h2>
-            <div className="space-y-3">
-              <div className="flex justify-between">
-                <span className="text-gray-600">Type</span>
-                <span className="font-medium">{t.type === 'CT' ? 'Current Transformer' : 'Potential Transformer'}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Rating</span>
-                <span className="font-medium">{t.calculated_parameters?.rated_va || 'N/A'} VA</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Ratio</span>
-                <span className="font-medium">
-                  {t.type === 'CT'
-                    ? `${t.calculated_parameters?.current_ratio || 'N/A'}:1`
-                    : `${t.calculated_parameters?.voltage_ratio || 'N/A'}:1`}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Total Losses</span>
-                <span className="font-medium">{t.calculated_parameters?.total_losses_w || 'N/A'} W</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Back Link */}
-      <div className="mt-8 text-center">
-        <Link to="/history" className="text-primary-600 hover:text-primary-700">
-          ← Back to History
-        </Link>
-      </div>
-    </div>
-  );
+ <div style={{ textAlign: 'center', marginTop: 8 }}>
+ <Link to="/history" style={{ color: '#64748b', fontWeight: 700, textDecoration: 'none', fontSize: '0.85rem' }}>
+ ← Back to History
+ </Link>
+ </div>
+ </div>
+ </div>
+ </div>
+ );
 };
 
 export default ResultPage;
-
