@@ -1,6 +1,6 @@
 import React, { useRef, useMemo, useState, Suspense } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls, Environment, ContactShadows, Html, PerspectiveCamera, Float, MeshReflectorMaterial, Sparkles, useTexture } from '@react-three/drei';
+import { OrbitControls, Environment, ContactShadows, Html, PerspectiveCamera, MeshReflectorMaterial, useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 
 // Oil Type Power Transformer 3D Model (sealed tank with oil cooling)
@@ -23,14 +23,8 @@ const OilTypePowerTransformerModel = ({ dimensions, explosionView = false, wiref
     // Explosion offset
     const explosionOffset = explosionView ? 0.5 : 0;
 
-    useFrame((state) => {
-        if (groupRef.current) {
-            groupRef.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.3) * 0.1;
-        }
-    });
-
     return (
-        <Float speed={1.5} rotationIntensity={0.2} floatIntensity={0.3}>
+        <group>
             <group ref={groupRef}>
                 {/* Main Tank Body with metallic finish */}
                 <mesh position={[0, 0, 0]} castShadow receiveShadow>
@@ -153,7 +147,7 @@ const OilTypePowerTransformerModel = ({ dimensions, explosionView = false, wiref
                     </div>
                 </Html>
             </group>
-        </Float>
+        </group>
     );
 };
 
@@ -171,18 +165,12 @@ const DryTypePowerTransformerModel = ({ dimensions, explosionView = false, wiref
     const depth = 0.9 * scale;
     const explosionOffset = explosionView ? 0.5 : 0;
 
-    useFrame((state) => {
-        if (groupRef.current) {
-            groupRef.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.3) * 0.1;
-        }
-    });
-
     // 3-phase coil positions
     const coilPositions = [-width * 0.32, 0, width * 0.32];
     const coilColors = ['#d97706', '#b45309', '#92400e']; // copper shades
 
     return (
-        <Float speed={1.5} rotationIntensity={0.2} floatIntensity={0.3}>
+        <group>
             <group ref={groupRef}>
                 {/* === OPEN FRAME / ENCLOSURE (ventilated sides) === */}
                 {/* Back panel */}
@@ -387,18 +375,8 @@ const DryTypePowerTransformerModel = ({ dimensions, explosionView = false, wiref
                         Cast Resin
                     </div>
                 </Html>
-
-                {/* Air flow indicators */}
-                <Sparkles
-                    count={25}
-                    scale={[width + 0.5, height + 0.5, depth + 0.5]}
-                    size={1.5}
-                    speed={0.5}
-                    color="#93c5fd"
-                    opacity={0.6}
-                />
             </group>
-        </Float>
+        </group>
     );
 };
 
@@ -413,14 +391,8 @@ const DryTypeCTModel = ({ dimensions, modelColor = '#3b82f6', wireframeMode = fa
     const ringRadius = 0.4 * scale;
     const ringThickness = 0.1 * scale;
 
-    useFrame((state) => {
-        if (groupRef.current) {
-            groupRef.current.rotation.y = state.clock.elapsedTime * 0.3;
-        }
-    });
-
     return (
-        <Float speed={2} rotationIntensity={0.3} floatIntensity={0.2}>
+        <group>
             <group ref={groupRef} scale={scale}>
                 {/* Core - Toroidal shape with Cast Resin Material */}
                 <mesh position={[0, 0, 0]} castShadow receiveShadow>
@@ -481,9 +453,6 @@ const DryTypeCTModel = ({ dimensions, modelColor = '#3b82f6', wireframeMode = fa
                     </group>
                 ))}
 
-                {/* Magnetic field visualization */}
-                <Sparkles count={30} scale={ringRadius * 3} size={2} speed={0.3} color="#60a5fa" />
-
                 {/* Labels */}
                 <Html position={[0, ringRadius + 0.4, 0]} center>
                     <div className="bg-gradient-to-r from-blue-700 to-indigo-800 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-xl border border-blue-400">
@@ -501,7 +470,7 @@ const DryTypeCTModel = ({ dimensions, modelColor = '#3b82f6', wireframeMode = fa
                     </div>
                 </Html>
             </group>
-        </Float>
+        </group>
     );
 };
 
@@ -515,14 +484,8 @@ const OilTypeCTModel = ({ dimensions, modelColor = '#cbd5e1', wireframeMode = fa
     const scale = Math.min(Math.max(primary_current / 500, 0.8), 2.5);
     const height = 1.6 * scale;
 
-    useFrame((state) => {
-        if (groupRef.current) {
-            groupRef.current.rotation.y = state.clock.elapsedTime * 0.25;
-        }
-    });
-
     return (
-        <Float speed={1.5} rotationIntensity={0.2} floatIntensity={0.25}>
+        <group>
             <group ref={groupRef} scale={scale}>
                 {/* Base Tank (Dead Tank Style) */}
                 <mesh position={[0, -height / 2, 0]} castShadow receiveShadow>
@@ -618,7 +581,7 @@ const OilTypeCTModel = ({ dimensions, modelColor = '#cbd5e1', wireframeMode = fa
                     </div>
                 </Html>
             </group>
-        </Float>
+        </group>
     );
 };
 
@@ -633,14 +596,8 @@ const OilTypePTModel = ({ dimensions, wireframeMode = false, modelColor = '#10b9
     const height = 1.5 * scale;
     const radius = 0.45 * scale;
 
-    useFrame((state) => {
-        if (groupRef.current) {
-            groupRef.current.rotation.y = state.clock.elapsedTime * 0.25;
-        }
-    });
-
     return (
-        <Float speed={1.8} rotationIntensity={0.25} floatIntensity={0.25}>
+        <group>
             <group ref={groupRef} scale={scale}>
                 {/* Main tank/body with enhanced metallic finish */}
                 <mesh position={[0, 0, 0]} castShadow receiveShadow>
@@ -712,7 +669,7 @@ const OilTypePTModel = ({ dimensions, wireframeMode = false, modelColor = '#10b9
                     </div>
                 </Html>
             </group>
-        </Float>
+        </group>
     );
 };
 
@@ -727,14 +684,8 @@ const DryTypePTModel = ({ dimensions, wireframeMode = false }) => {
     const height = 1.3 * scale;
     const width = 0.8 * scale;
 
-    useFrame((state) => {
-        if (groupRef.current) {
-            groupRef.current.rotation.y = state.clock.elapsedTime * 0.25;
-        }
-    });
-
     return (
-        <Float speed={1.5} rotationIntensity={0.2} floatIntensity={0.2}>
+        <group>
             <group ref={groupRef} scale={scale}>
                 {/* Cast Resin Epoxy Block (Rectangular/Blocky) */}
                 <mesh position={[0, 0, 0]} castShadow receiveShadow>
@@ -805,7 +756,7 @@ const DryTypePTModel = ({ dimensions, wireframeMode = false }) => {
                     </div>
                 </Html>
             </group>
-        </Float>
+        </group>
     );
 };
 
@@ -1016,17 +967,7 @@ const TransformerModel = ({
                             )}
                         </Suspense>
 
-                        {/* Particles */}
-                        {showParticles && (
-                            <Sparkles
-                                count={50}
-                                scale={8}
-                                size={3}
-                                speed={0.4 * animationSpeed}
-                                color={modelColor}
-                                opacity={xrayMode ? 0.3 : 1}
-                            />
-                        )}
+                        {/* Particles Removed for realistic mode */}
 
                         {/* Enhanced Ground with Reflections */}
                         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.5, 0]} receiveShadow>

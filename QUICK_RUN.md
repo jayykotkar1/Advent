@@ -4,7 +4,7 @@
 
 Run this single command:
 ```bash
-cd /Users/omkarbhaskarshinde/VSCODE/Advent
+cd $(pwd)
 ./start.sh
 ```
 
@@ -22,7 +22,7 @@ This will:
 
 ### Terminal 1 - Backend Server:
 ```bash
-cd /Users/omkarbhaskarshinde/VSCODE/Advent/server
+cd $(pwd)/server
 npm run dev
 ```
 Wait for: `Server running on port 5001` ✅
@@ -30,7 +30,7 @@ Wait for: `Server running on port 5001` ✅
 
 ### Terminal 2 - Frontend Server:
 ```bash
-cd /Users/omkarbhaskarshinde/VSCODE/Advent/client
+cd $(pwd)/client
 npm run dev
 ```
 Wait for: `Local: http://localhost:5173/` ✅
@@ -44,7 +44,7 @@ Open: http://localhost:5173
 
 ### 1. Apply Database Schema Update (Required!)
 ```bash
-cd /Users/omkarbhaskarshinde/VSCODE/Advent
+cd $(pwd)
 # Verify table exists first
 mysql -u root -p -P 5001 -h localhost -e "USE transformer_db; DESCRIBE transformer_specifications;"
 ```

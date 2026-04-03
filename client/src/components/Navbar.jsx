@@ -52,7 +52,7 @@ const Navbar = () => {
               <path d="M13 10V3L4 14h7v7l9-11h-7z"/>
             </svg>
           </div>
-          <span style={S.logoText}>TransformerCalc</span>
+          <span style={S.logoText}>Advent Engineers</span>
         </Link>
 
         {isAuthenticated && (

@@ -15,7 +15,7 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # Project root
-PROJECT_ROOT="/Users/omkarbhaskarshinde/VSCODE/Advent"
+PROJECT_ROOT="$(pwd)"
 
 echo -e "${BLUE}========================================${NC}"
 echo -e "${BLUE}   TRANSFORMER SPECIFICATION SYSTEM${NC}"

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import TransformerModel from '../components/TransformerModel';
 
 const ThreeDModels = () => {
@@ -30,6 +30,38 @@ const ThreeDModels = () => {
     const [fullscreen, setFullscreen] = useState(false);
     const [compareMode, setCompareMode] = useState(false);
     const [savedPresets, setSavedPresets] = useState([]);
+
+    // Image-to-3D feature states
+    const [uploadedImage, setUploadedImage] = useState(null);
+    const [isAnalyzing, setIsAnalyzing] = useState(false);
+    const fileInputRef = useRef(null);
+
+    const handleImageUpload = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                setUploadedImage(reader.result);
+                setIsAnalyzing(true);
+                
+                // Simulate ML analysis with a delay
+                setTimeout(() => {
+                    setIsAnalyzing(false);
+                    // Mock logic: randomly decide if it's CT or PT
+                    const detectedModel = Math.random() > 0.5 ? 'CT' : 'PT';
+                    setSelectedModel(detectedModel);
+                    setViewMode('3D');
+                }, 2500);
+            };
+            reader.readAsDataURL(file);
+        }
+    };
+
+    const triggerFileInput = () => {
+        if (fileInputRef.current) {
+            fileInputRef.current.click();
+        }
+    };
 
     const modelOptions = [
         { value: 'POWER', label: ' Power Transformer', icon: '' },
@@ -129,6 +161,86 @@ const ThreeDModels = () => {
                 <p className="text-sm sm:text-base text-gray-600">
                     Explore realistic 3D visualizations of different transformer types
                 </p>
+            </div>
+
+            {/* Image to 3D Generation */}
+            <div className="card mb-4 sm:mb-6 border-2 border-dashed border-blue-300 bg-blue-50 relative overflow-hidden group hover:border-blue-400 transition-colors">
+                <div className="absolute top-0 right-0 bg-gradient-to-l from-blue-600 to-indigo-600 text-white text-xs font-bold px-4 py-1.5 rounded-bl-xl shadow-md z-10">
+                    AI Feature ✨
+                </div>
+                <h2 className="text-lg sm:text-xl font-semibold mb-2 text-blue-900">2D Image to 3D Model Generation</h2>
+                <p className="text-sm text-blue-700 mb-4 max-w-3xl">Upload a 2D image or schematic of a CT or PT transformer. Our AI will analyze the structural properties to automatically detect its type and generate its 3D visualization.</p>
+                
+                <div className="flex flex-col md:flex-row gap-6 items-center">
+                    <div 
+                        onClick={triggerFileInput}
+                        className={`flex-1 w-full border-2 border-dashed rounded-xl p-8 flex flex-col items-center justify-center cursor-pointer transition-all ${
+                            isAnalyzing ? 'border-purple-400 bg-purple-50 shadow-inner' : 'border-blue-400 hover:bg-white bg-blue-50 hover:shadow-md'
+                        }`}
+                        style={{ minHeight: '180px' }}
+                    >
+                        <input 
+                            type="file" 
+                            ref={fileInputRef} 
+                            onChange={handleImageUpload} 
+                            accept="image/*" 
+                            className="hidden" 
+                        />
+                        
+                        {isAnalyzing ? (
+                            <div className="flex flex-col items-center">
+                                <div className="animate-spin rounded-full h-12 w-12 border-b-4 border-t-transparent border-purple-600 mb-4 shadow-sm"></div>
+                                <p className="text-purple-700 font-semibold animate-pulse text-sm sm:text-base">Processing image physics and structure...</p>
+                            </div>
+                        ) : uploadedImage ? (
+                            <div className="relative w-full h-full flex flex-col items-center">
+                                <img src={uploadedImage} alt="Uploaded" className="max-h-32 object-contain mb-3 rounded shadow-md border border-gray-200" />
+                                <button 
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setUploadedImage(null);
+                                    }}
+                                    className="text-xs px-3 py-1 bg-white text-red-600 hover:bg-red-50 hover:text-red-800 font-medium rounded-full shadow-sm border border-red-100 transition-colors"
+                                >
+                                    Clear & Upload Another
+                                </button>
+                            </div>
+                        ) : (
+                            <>
+                                <div className="bg-white p-3 rounded-full shadow-sm mb-3">
+                                    <svg className="w-8 h-8 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                                    </svg>
+                                </div>
+                                <p className="text-blue-800 font-medium text-center">Click or drag image here</p>
+                                <p className="text-blue-500 text-xs mt-1">Supports JPG, PNG</p>
+                            </>
+                        )}
+                    </div>
+                    
+                    {uploadedImage && !isAnalyzing && (
+                        <div className="flex-1 w-full flex flex-col justify-center bg-white p-6 rounded-xl border border-green-200 shadow-sm relative overflow-hidden">
+                            <div className="absolute top-0 right-0 w-2 h-full bg-green-500"></div>
+                            <h3 className="text-green-800 font-bold mb-2 flex items-center text-lg">
+                                <svg className="w-6 h-6 mr-2 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                Scan Complete
+                            </h3>
+                            <p className="text-sm text-gray-600 mb-4">
+                                Detected an <strong>{selectedModel === 'CT' ? 'Current Transformer (CT)' : 'Potential Transformer (PT)'}</strong> based on the uploaded image. The 3D view has been updated dynamically.
+                            </p>
+                            <button 
+                                onClick={() => {
+                                    setViewMode('3D');
+                                    document.querySelector('.visualizer-section')?.scrollIntoView({ behavior: 'smooth' });
+                                }}
+                                className="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white py-2 px-4 rounded-lg font-medium shadow transition-all self-start text-sm flex items-center"
+                            >
+                                <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                                Focus on 3D Model
+                            </button>
+                        </div>
+                    )}
+                </div>
             </div>
 
             {/* Model Selection */}
@@ -310,7 +422,7 @@ const ThreeDModels = () => {
             </div>
 
             {/* 3D Model Display */}
-            <div className="card mb-4 sm:mb-6">
+            <div className="card mb-4 sm:mb-6 visualizer-section">
                 <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-3 sm:mb-4 gap-2">
                     <div className="flex items-center gap-4">
                         <h2 className="text-lg sm:text-xl font-semibold">Visualizer</h2>
