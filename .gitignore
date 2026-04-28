@@ -1,37 +1,33 @@
-# Dependencies
+# Dependencies (reinstall on another machine)
 node_modules/
-__pycache__/
-*.pyc
+
+# Python environments and bytecode (regenerated locally)
+.venv/
 venv/
 env/
+ENV/
+__pycache__/
+*.py[cod]
 
-# Environment variables
+# Local environment config (machine-specific)
 .env
 .env.local
 .env.*.local
+!.env.example
 
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-
-# Build outputs
+# Build artifacts and tool caches (regenerated)
 dist/
 build/
+.vite/
+.cache/
+coverage/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Logs
 *.log
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Database
-*.db
-*.sqlite3
-*.sql
-
-# Temporary files
-temp/
-tmp/
-*.tmp
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*

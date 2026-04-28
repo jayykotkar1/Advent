@@ -1,0 +1,21 @@
+[project]
+name = "ga2cad"
+version = "0.1.0"
+description = "2D GA drawing to automated 3D CAD reconstruction pipeline"
+requires-python = ">=3.10"
+dependencies = [
+  "opencv-python>=4.10.0",
+  "numpy>=1.26.0",
+  "pytesseract>=0.3.10",
+  "easyocr>=1.7.1",
+  "Pillow>=10.0.0",
+  "pdf2image>=1.17.0",
+  "pydantic>=2.7.0"
+]
+
+[project.scripts]
+ga2cad-run = "ga2cad.pipeline:main"
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"

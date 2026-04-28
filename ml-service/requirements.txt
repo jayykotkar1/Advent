@@ -1,7 +1,21 @@
-flask
-flask-cors
-numpy
-pandas
-scikit-learn
-joblib
-
+Flask==3.0.3
+Flask-Cors==4.0.1
+numpy==1.26.4
+pandas==2.2.2
+scikit-learn==1.8.0
+joblib==1.4.2
+opencv-python-headless==4.10.0.84
+Pillow==10.4.0
+pytesseract==0.3.13
+google-cloud-vision>=3.7.0
+pdf2image==1.17.0
+fastapi>=0.116.0
+uvicorn>=0.35.0
+python-multipart>=0.0.20
+PyMuPDF>=1.26.0
+pydantic>=2.11.0
+pytest>=8.3.0
+# triposr — installed locally from ./TripoSR (not on PyPI)
+# onnxruntime — optional, required only for TripoSR 3D generation
+torch
+torchvision

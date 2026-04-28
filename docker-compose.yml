@@ -1,0 +1,80 @@
+version: "3.9"
+
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: transformer_db
+      MYSQL_USER: ${DB_USER:-transformer_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-transformer_pass}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./server
+    ports:
+      - "5001:5001"
+    environment:
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_NAME=transformer_db
+      - DB_USER=${DB_USER:-transformer_user}
+      - DB_PASSWORD=${DB_PASSWORD:-transformer_pass}
+      - ML_SERVICE_URL=http://ml-service:5002
+      - DOC_SERVICE_URL=http://doc-service:5003
+      - CAD_SERVICE_URL=http://cad-service:5004
+      - JWT_SECRET=${JWT_SECRET:-changeme}
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  ml-service:
+    build: ./ml-service
+    ports:
+      - "5002:5002"
+    environment:
+      - GOOGLE_APPLICATION_CREDENTIALS=/app/credentials/gcp-key.json
+    volumes:
+      - ./ml-service:/app
+      - ./credentials:/app/credentials:ro
+
+  doc-service:
+    build: ./doc-service
+    ports:
+      - "5003:5003"
+    environment:
+      - GOOGLE_APPLICATION_CREDENTIALS=/app/credentials/gcp-key.json
+      - CAD_SERVICE_URL=http://cad-service:5004
+    volumes:
+      - ./doc-service:/app
+      - ./credentials:/app/credentials:ro
+
+  cad-service:
+    build: ./cad-service
+    ports:
+      - "5004:5004"
+    volumes:
+      - ./cad-service:/app
+      - cad_output:/app/output
+
+  frontend:
+    build: ./client
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=http://localhost:5001
+    depends_on:
+      - backend
+
+volumes:
+  mysql_data:
+  cad_output:

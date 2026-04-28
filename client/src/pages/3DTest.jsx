@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import TransformerModel from '../components/TransformerModel';
+import GeneratedModelViewer from '../components/GeneratedModelViewer';
+import { transformerAPI } from '../services/api';
 
 const ThreeDModels = () => {
     const [selectedModel, setSelectedModel] = useState('POWER');
@@ -31,14 +33,23 @@ const ThreeDModels = () => {
     const [compareMode, setCompareMode] = useState(false);
     const [savedPresets, setSavedPresets] = useState([]);
 
-    const modelOptions = [
-        { value: 'POWER', label: ' Power Transformer', icon: '' },
-        { value: 'CT', label: ' Current Transformer', icon: '' },
-        { value: 'PT', label: ' Potential Transformer', icon: '' }
-    ];
+    // Image-to-3D feature states
+    const [uploadedImage, setUploadedImage] = useState(null);
+    const [isAnalyzing, setIsAnalyzing] = useState(false);
+    const [detectedTwin, setDetectedTwin] = useState(null);
+    const [validationResult, setValidationResult] = useState(null);
+    const [parseTrace, setParseTrace] = useState(null);
+    const [imageParseError, setImageParseError] = useState('');
+    const [manualType, setManualType] = useState('PT');
+    const [detectionConfirmed, setDetectionConfirmed] = useState(false);
+    const [generatedModelUrl, setGeneratedModelUrl] = useState('');
+    const [isGenerating3D, setIsGenerating3D] = useState(false);
+    const [generate3DError, setGenerate3DError] = useState('');
+    const fileInputRef = useRef(null);
+    const token = localStorage.getItem('token');
 
-    const getDimensions = () => {
-        switch (selectedModel) {
+    const getDimensionsForType = (t) => {
+        switch (t) {
             case 'CT':
                 return {
                     primary_current: ctPrimaryCurrent,
@@ -57,6 +68,196 @@ const ThreeDModels = () => {
                 };
         }
     };
+
+    const getDimensions = () => getDimensionsForType(selectedModel);
+
+    const requestCadGlbUrl = async (transformer_type, dimensions) => {
+        const res = await fetch('/api/cad/build-model', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify({
+                transformer_type,
+                dimensions,
+            }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.glb_url) {
+            const msg = data?.error || data?.message || `CAD build failed (${res.status})`;
+            throw new Error(msg);
+        }
+        return `/api/cad${data.glb_url}`;
+    };
+
+    const buildAndLoad3DModel = async (specs, dimensions) => {
+        const t = specs?.type || selectedModel;
+        const dims = dimensions || getDimensionsForType(t);
+        const url = await requestCadGlbUrl(t, dims);
+        setGeneratedModelUrl(url);
+        setGenerate3DError('');
+    };
+
+    const typeLabelMap = {
+        CT: 'Current Transformer',
+        PT: 'Potential Transformer',
+        POWER: 'Power Transformer'
+    };
+
+    const buildLocalFallbackTwin = (typeOverride = 'PT') => {
+        const normalizedType = ['CT', 'PT', 'POWER'].includes(typeOverride) ? typeOverride : 'PT';
+        return {
+            type: normalizedType,
+            mode: 'photo',
+            shape: normalizedType === 'PT' ? 'cylindrical' : 'box',
+            orientation: 'vertical',
+            bushings: normalizedType === 'CT' ? 3 : 2,
+            height_ratio: normalizedType === 'CT' ? 2.1 : 1.6,
+            confidence: 0.35,
+            render_params: {
+                tankHeight: normalizedType === 'CT' ? 3.8 : 2.4,
+                tankWidth: normalizedType === 'CT' ? 1.1 : 1.4,
+                tankDepth: normalizedType === 'PT' ? 1.15 : 1.4,
+                topBushingSpacing: 0.38,
+                baseThickness: normalizedType === 'CT' ? 0.28 : 0.22
+            }
+        };
+    };
+
+    const applyDetectedType = (typeOverride = null) => {
+        if (!detectedTwin) {
+            return;
+        }
+
+        const nextType = (typeOverride || detectedTwin.type || 'PT').toUpperCase();
+        setSelectedModel(nextType);
+        setDetectedTwin((prev) => ({ ...prev, type: nextType }));
+        setDetectionConfirmed(true);
+        setViewMode('3D');
+    };
+
+    const handleImageUpload = async (e) => {
+        const file = e.target.files[0];
+        if (!file) {
+            return;
+        }
+
+        if (!file.type.startsWith('image/')) {
+            setImageParseError('Please upload a valid image file.');
+            return;
+        }
+
+        setImageParseError('');
+        setDetectedTwin(null);
+        setValidationResult(null);
+        setParseTrace(null);
+        setDetectionConfirmed(false);
+        setManualType('PT');
+        setGeneratedModelUrl('');
+        setGenerate3DError('');
+        setIsAnalyzing(true);
+        setUploadedImage(URL.createObjectURL(file));
+
+        setIsGenerating3D(true);
+
+        try {
+            const formData = new FormData();
+            formData.append('image', file);
+
+            const response = await transformerAPI.parseImage(formData);
+            const payload = response?.data || {};
+            const parsedTwin = response?.data?.data;
+            const validation = response?.data?.validation;
+            const isValid = response?.data?.is_valid;
+            const lowConfidence = (validation?.confidence || 0) < 0.45 || (parsedTwin?.confidence || 0) < 0.5;
+            const source = payload?.debug?.source || 'frontend:unknown_success_path';
+
+            const resolvedTwin = parsedTwin || buildLocalFallbackTwin('PT');
+            const rawType = (resolvedTwin?.type || 'PT').toString().toUpperCase();
+            const nextType = ['CT', 'PT', 'POWER'].includes(rawType) ? rawType : 'PT';
+
+            setDetectedTwin({ ...resolvedTwin, type: nextType });
+            setValidationResult(validation);
+            setParseTrace({
+                source,
+                endpoint: '/api/parse-image',
+                transport: 'success',
+                status: 200,
+            });
+            setManualType(nextType);
+            setSelectedModel(nextType);
+            setDetectionConfirmed(!lowConfidence);
+            setViewMode('3D');
+            if (!isValid || lowConfidence) {
+                setImageParseError('Low confidence detection - please confirm and continue.');
+            }
+
+            try {
+                const url = await requestCadGlbUrl(nextType, getDimensionsForType(nextType));
+                setGeneratedModelUrl(url);
+                setGenerate3DError('');
+            } catch (cadErr) {
+                setGenerate3DError(
+                    cadErr?.message ||
+                        'Parametric CAD GLB failed. Start cad-service (port 5004) or check /api/cad proxy.',
+                );
+            }
+        } catch (error) {
+            const payload = error?.response?.data || {};
+            const fallbackTwin = payload?.data || buildLocalFallbackTwin(manualType || 'PT');
+            const backendReason = payload?.validation?.decision_reason || payload?.debug?.decision_reason || payload?.message || payload?.error;
+            const source = payload?.debug?.source || 'frontend:fallback';
+            const status = error?.response?.status || 0;
+
+            setDetectedTwin(fallbackTwin);
+            setValidationResult(payload?.validation || {
+                is_valid: false,
+                confidence: 0.3,
+                mode: payload?.mode || 'photo',
+                ocr_detected: false,
+                decision_reason: backendReason || 'frontend_fallback'
+            });
+            setParseTrace({
+                source,
+                endpoint: '/api/parse-image',
+                transport: status ? 'http_error' : 'client_exception',
+                status,
+            });
+            const fbRaw = (fallbackTwin?.type || '').toString().toUpperCase();
+            const fbType = ['CT', 'PT', 'POWER'].includes(fbRaw) ? fbRaw : (manualType || 'PT').toUpperCase();
+            setSelectedModel(fbType);
+            setDetectionConfirmed(false);
+            setViewMode('3D');
+            setImageParseError('Low confidence detection - please confirm and continue.');
+
+            try {
+                const url = await requestCadGlbUrl(fbType, getDimensionsForType(fbType));
+                setGeneratedModelUrl(url);
+                setGenerate3DError('');
+            } catch (cadErr) {
+                setGenerate3DError(
+                    cadErr?.message ||
+                        'Parametric CAD GLB failed. Start cad-service (port 5004) or check /api/cad proxy.',
+                );
+            }
+        } finally {
+            setIsAnalyzing(false);
+            setIsGenerating3D(false);
+        }
+    };
+
+    const triggerFileInput = () => {
+        if (fileInputRef.current) {
+            fileInputRef.current.click();
+        }
+    };
+
+    const modelOptions = [
+        { value: 'POWER', label: ' Power Transformer', icon: '' },
+        { value: 'CT', label: ' Current Transformer', icon: '' },
+        { value: 'PT', label: ' Potential Transformer', icon: '' }
+    ];
 
     const savePreset = () => {
         const preset = {
@@ -130,6 +331,195 @@ const ThreeDModels = () => {
                     Explore realistic 3D visualizations of different transformer types
                 </p>
             </div>
+
+            {/* Image to 3D Generation */}
+            <div className="card mb-4 sm:mb-6 border-2 border-dashed border-blue-300 bg-blue-50 relative overflow-hidden group hover:border-blue-400 transition-colors">
+                <div className="absolute top-0 right-0 bg-gradient-to-l from-blue-600 to-indigo-600 text-white text-xs font-bold px-4 py-1.5 rounded-bl-xl shadow-md z-10">
+                    AI Feature ✨
+                </div>
+                <h2 className="text-lg sm:text-xl font-semibold mb-2 text-blue-900">Image-assisted parametric CAD (fast)</h2>
+                <p className="text-sm text-blue-700 mb-4 max-w-3xl">
+                    Upload a photo or schematic: we detect CT / PT / POWER, then build a <strong>clean parametric GLB</strong> from your slider parameters (trimesh CAD-style primitives via{' '}
+                    <code className="text-xs bg-white/60 px-1 rounded">cad-service</code>
+                    ). Typical runtime is a few seconds—under a minute including image parsing.
+                </p>
+
+                <div className="flex flex-col md:flex-row gap-6 items-center">
+                    <div
+                        onClick={triggerFileInput}
+                        className={`flex-1 w-full border-2 border-dashed rounded-xl p-8 flex flex-col items-center justify-center cursor-pointer transition-all ${isAnalyzing ? 'border-purple-400 bg-purple-50 shadow-inner' : 'border-blue-400 hover:bg-white bg-blue-50 hover:shadow-md'
+                            }`}
+                        style={{ minHeight: '180px' }}
+                    >
+                        <input
+                            type="file"
+                            ref={fileInputRef}
+                            onChange={handleImageUpload}
+                            accept="image/png,image/jpeg,image/jpg,image/webp"
+                            className="hidden"
+                        />
+
+                        {isAnalyzing ? (
+                            <div className="flex flex-col items-center">
+                                <div className="animate-spin rounded-full h-12 w-12 border-b-4 border-t-transparent border-purple-600 mb-4 shadow-sm"></div>
+                                <p className="text-purple-700 font-semibold animate-pulse text-sm sm:text-base">Processing image physics and structure...</p>
+                            </div>
+                        ) : uploadedImage ? (
+                            <div className="relative w-full h-full flex flex-col items-center">
+                                <img src={uploadedImage} alt="Uploaded" className="max-h-32 object-contain mb-3 rounded shadow-md border border-gray-200" />
+                                <button
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setUploadedImage(null);
+                                        setDetectedTwin(null);
+                                        setValidationResult(null);
+                                        setParseTrace(null);
+                                        setImageParseError('');
+                                        setDetectionConfirmed(false);
+                                        setManualType('PT');
+                                        setGeneratedModelUrl('');
+                                        setGenerate3DError('');
+                                    }}
+                                    className="text-xs px-3 py-1 bg-white text-red-600 hover:bg-red-50 hover:text-red-800 font-medium rounded-full shadow-sm border border-red-100 transition-colors"
+                                >
+                                    Clear & Upload Another
+                                </button>
+                            </div>
+                        ) : (
+                            <>
+                                <div className="bg-white p-3 rounded-full shadow-sm mb-3">
+                                    <svg className="w-8 h-8 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                                    </svg>
+                                </div>
+                                <p className="text-blue-800 font-medium text-center">Click or drag image here</p>
+                                <p className="text-blue-500 text-xs mt-1">Supports JPG, PNG</p>
+                            </>
+                        )}
+                    </div>
+
+                    {uploadedImage && !isAnalyzing && (
+                        <div className="flex-1 w-full flex flex-col justify-center bg-white p-6 rounded-xl border border-green-200 shadow-sm relative overflow-hidden">
+                            <div className="absolute top-0 right-0 w-2 h-full bg-green-500"></div>
+                            <h3 className="text-green-800 font-bold mb-2 flex items-center text-lg">
+                                <svg className="w-6 h-6 mr-2 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                Scan Result
+                            </h3>
+                            {detectedTwin ? (
+                                <>
+                                    <p className="text-sm text-gray-700 mb-2">
+                                        Detected: <strong>{typeLabelMap[detectedTwin.type] || detectedTwin.type}</strong> ({validationResult?.mode === 'drawing' ? 'Drawing' : 'Photo'}) - Confidence {Math.round(((detectedTwin.confidence || validationResult?.confidence || 0) * 100))}%
+                                    </p>
+                                    {(imageParseError || (detectedTwin.confidence || 0) < 0.75 || (validationResult?.confidence || 0) < 0.6) && (
+                                        <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-2 mb-3">
+                                            {imageParseError || 'Low confidence detection - please confirm or continue anyway.'}
+                                        </p>
+                                    )}
+                                    {parseTrace && (
+                                        <div className="text-xs bg-slate-900 text-cyan-200 border border-cyan-700 rounded-md px-3 py-2 mb-3">
+                                            Source: <strong>{parseTrace.source}</strong> | Transport: <strong>{parseTrace.transport}</strong>{parseTrace.status ? ` | Status: ${parseTrace.status}` : ''}
+                                        </div>
+                                    )}
+                                    {validationResult && (
+                                        <div className="text-xs text-gray-700 bg-gray-50 border border-gray-200 rounded-md px-3 py-2 mb-3 space-y-1">
+                                            <p>Reason: <strong>{validationResult.decision_reason || 'unknown'}</strong></p>
+                                            <p>
+                                                Mode: <strong>{validationResult.mode || 'unknown'}</strong>,
+                                                Clip: <strong>{Math.round((validationResult.clip_positive_score || 0) * 100)}%</strong>,
+                                                Structure: <strong>{Math.round((validationResult.structure_score || 0) * 100)}%</strong>
+                                            </p>
+                                            {!!validationResult.ocr_keywords?.length && (
+                                                <p>OCR keywords: {validationResult.ocr_keywords.join(', ')}</p>
+                                            )}
+                                        </div>
+                                    )}
+                                    <div className="flex flex-wrap gap-2 mb-3">
+                                        <button
+                                            onClick={() => {
+                                                applyDetectedType(detectedTwin.type);
+                                                document.querySelector('.visualizer-section')?.scrollIntoView({ behavior: 'smooth' });
+                                            }}
+                                            className="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white py-2 px-4 rounded-lg font-medium shadow transition-all text-sm"
+                                        >
+                                            Confirm
+                                        </button>
+                                        <button
+                                            onClick={() => applyDetectedType(manualType || detectedTwin.type)}
+                                            className="bg-amber-500 hover:bg-amber-600 text-white py-2 px-4 rounded-lg font-medium shadow transition-all text-sm"
+                                        >
+                                            Continue Anyway
+                                        </button>
+                                        <button
+                                            onClick={() => applyDetectedType(manualType)}
+                                            className="bg-white border border-blue-200 text-blue-700 hover:bg-blue-50 py-2 px-4 rounded-lg font-medium transition-all text-sm"
+                                        >
+                                            Change
+                                        </button>
+                                        <select
+                                            value={manualType}
+                                            onChange={(event) => setManualType(event.target.value)}
+                                            className="text-sm border border-gray-300 rounded-lg px-3 py-2"
+                                        >
+                                            <option value="PT">Potential Transformer</option>
+                                            <option value="CT">Current Transformer</option>
+                                            <option value="POWER">Power Transformer</option>
+                                        </select>
+                                    </div>
+                                    <p className="text-xs text-gray-600">
+                                        Validation confidence: {Math.round((validationResult?.confidence || 0) * 100)}%
+                                    </p>
+                                </>
+                            ) : (
+                                <p className="text-sm text-gray-600 mb-4">Detection pending. Upload an image to generate a 3D twin.</p>
+                            )}
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {(generatedModelUrl || isGenerating3D || generate3DError) && (
+                <div className="card mb-4 sm:mb-6 border border-indigo-200 bg-indigo-50">
+                    <h3 className="text-base sm:text-lg font-semibold mb-3 text-indigo-900">Generated 3D Model (GLB)</h3>
+                    {isGenerating3D && (
+                        <p className="text-sm text-indigo-700 mb-3">Building parametric CAD GLB (detected type + your parameters)…</p>
+                    )}
+                    {generate3DError && (
+                        <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2 mb-3">{generate3DError}</p>
+                    )}
+                    {generatedModelUrl && (
+                        <>
+                            <GeneratedModelViewer modelUrl={generatedModelUrl} />
+                            <p className="text-xs text-indigo-700 mt-3">
+                                Model URL: {generatedModelUrl}
+                            </p>
+                        </>
+                    )}
+                </div>
+            )}
+
+            {detectedTwin && (
+                <div className="card mb-4 sm:mb-6 border border-gray-200 bg-gray-50">
+                    <h3 className="text-base sm:text-lg font-semibold mb-3 text-gray-800">Debug Panel</h3>
+                    <pre className="text-xs sm:text-sm text-gray-700 overflow-x-auto bg-white p-4 rounded-lg border border-gray-200">
+                        {JSON.stringify({
+                            mode: validationResult?.mode || detectedTwin?.mode || 'unknown',
+                            type: detectedTwin.type,
+                            shape: detectedTwin.shape,
+                            bushings: detectedTwin.bushings,
+                            orientation: detectedTwin.orientation,
+                            height_ratio: detectedTwin.height_ratio,
+                            confidence: detectedTwin.confidence,
+                            ocr_detected: Boolean(validationResult?.ocr_detected),
+                            is_valid: Boolean(validationResult?.is_valid),
+                            validation_confidence: validationResult?.confidence || 0,
+                            parse_source: parseTrace?.source || 'unknown',
+                            parse_transport: parseTrace?.transport || 'unknown',
+                            parse_status: parseTrace?.status || 0,
+                            detection_confirmed: detectionConfirmed
+                        }, null, 2)}
+                    </pre>
+                </div>
+            )}
 
             {/* Model Selection */}
             <div className="card mb-4 sm:mb-6">
@@ -310,7 +700,7 @@ const ThreeDModels = () => {
             </div>
 
             {/* 3D Model Display */}
-            <div className="card mb-4 sm:mb-6">
+            <div className="card mb-4 sm:mb-6 visualizer-section">
                 <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-3 sm:mb-4 gap-2">
                     <div className="flex items-center gap-4">
                         <h2 className="text-lg sm:text-xl font-semibold">Visualizer</h2>
@@ -374,6 +764,7 @@ const ThreeDModels = () => {
                     <TransformerModel
                         type={selectedModel}
                         dimensions={getDimensions()}
+                        digitalTwinSpec={detectedTwin}
                         coolingType={coolingType}
                         lightingMode={lightingMode}
                         showParticles={showParticles}

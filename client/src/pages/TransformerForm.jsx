@@ -4,6 +4,7 @@ import { transformerAPI } from '../services/api';
 import { toast } from 'react-toastify';
 import Loading from '../components/Loading';
 import TransformerModel from '../components/TransformerModel';
+import PdfSectionSelector from '../components/PdfSectionSelector';
 
 const S = {
  section: { marginBottom: '1.5rem' },
@@ -30,6 +31,7 @@ const TransformerForm = () => {
 
  const [formData, setFormData] = useState({
  frequency: '50', phase: '1', core_type: 'CRGO',
+ core_configuration: 'Ring Core',
  transformer_rating: '', primary_voltage: '', secondary_voltage: '', winding_type: 'Copper',
  voltage_class_kv: '', cooling_type: 'Oil Cooled', installation_type: 'Outdoor',
  burden_va: '', accuracy_class_pt: '0.5',
@@ -38,8 +40,99 @@ const TransformerForm = () => {
  const [ctRatios, setCtRatios] = useState([{ primary_current: '', secondary_current: '5' }]);
  const [ctBurden, setCtBurden] = useState({ metering_va: '', protection_va: '' });
  const [ctAccuracyClass, setCtAccuracyClass] = useState({ metering: '0.5', protection: '5P10' });
+ const [classifying, setClassifying] = useState(false);
+ const [autoClassResult, setAutoClassResult] = useState(null);
+ const [pdfSegments, setPdfSegments] = useState([]);
+ const [selectedSegmentPages, setSelectedSegmentPages] = useState([]);
+ const [segmentTypeOverrides, setSegmentTypeOverrides] = useState({});
+ const [segmentingPdf, setSegmentingPdf] = useState(false);
+ const token = localStorage.getItem('token');
 
  useEffect(() => { setTransformerType(initialType); }, [initialType]);
+
+ const handleDrawingUpload = async (e) => {
+   const file = e.target.files[0];
+   if (!file) return;
+
+   const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+   if (isPdf) {
+     setSegmentingPdf(true);
+     setPdfSegments([]);
+     setSelectedSegmentPages([]);
+     setSegmentTypeOverrides({});
+     try {
+      const res = await transformerAPI.classifyPdf(file);
+       const sections = res?.data?.sections || [];
+       setPdfSegments(sections);
+       toast.success(`Detected ${sections.length} section(s) in PDF`);
+     } catch (err) {
+       toast.error(err?.response?.data?.error || 'PDF segmentation failed');
+     } finally {
+       setSegmentingPdf(false);
+     }
+     return;
+   }
+
+   setClassifying(true);
+   try {
+     const fd = new FormData();
+     fd.append('drawing', file);
+     const res = await fetch('/api/transformer/auto-classify', {
+       method: 'POST',
+       headers: token ? { Authorization: `Bearer ${token}` } : {},
+       body: fd
+     });
+     const data = await res.json();
+     if (data.success) {
+       const classification = data.classification || {
+         type: data.detected_type,
+         fill_type: data.detected_type,
+         confidence: data.confidence,
+         scores: data.scores,
+         debug: data.debug,
+         warnings: data.warnings,
+       };
+       setAutoClassResult(classification);
+       if (classification.type && classification.type !== 'UNKNOWN') {
+         setTransformerType(classification.type);
+         toast.success(`Auto-detected: ${classification.type} (${Math.round((classification.confidence || 0) * 100)}% confidence)`);
+       }
+     }
+   } catch (err) {
+     toast.error('Auto-classification failed');
+   } finally {
+     setClassifying(false);
+   }
+ };
+
+ const toggleSegmentSelection = (section) => {
+   const key = (section.pages || []).join(',');
+   setSelectedSegmentPages((prev) =>
+     prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+   );
+ };
+
+ const continueWithSelectedSection = () => {
+   if (!selectedSegmentPages.length) {
+     toast.error('Select at least one section to continue');
+     return;
+   }
+
+  const selectedKey = selectedSegmentPages[0];
+  const section = pdfSegments.find((s) => (s.pages || []).join(',') === selectedKey);
+   if (!section) {
+     toast.error('Selected section not found');
+     return;
+   }
+
+  const correctedType = segmentTypeOverrides[selectedKey] || section.type;
+   if (correctedType !== 'UNKNOWN') {
+     setTransformerType(correctedType);
+     setAutoClassResult({ type: correctedType, confidence: section.confidence || 0.5 });
+   }
+
+   toast.success(`Continuing with pages ${section.page_range} as ${correctedType}`);
+ };
 
  const handleInputChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
  const handleCtRatioChange = (i, f, v) => { const n=[...ctRatios]; n[i][f]=v; setCtRatios(n); };
@@ -68,7 +161,7 @@ const TransformerForm = () => {
  if (transformerType === 'POWER') {
  payload = { ...payload, transformer_rating: parseFloat(formData.transformer_rating), primary_voltage: parseFloat(formData.primary_voltage), secondary_voltage: parseFloat(formData.secondary_voltage), winding_type: formData.winding_type };
  } else if (transformerType === 'CT') {
- payload = { ...payload, voltage_class_kv: parseFloat(formData.voltage_class_kv), cooling_type: formData.cooling_type, installation_type: formData.installation_type, ct_ratios: ctRatios.map(r => ({ primary_current: parseFloat(r.primary_current), secondary_current: parseFloat(r.secondary_current) })), burden: { metering_va: parseFloat(ctBurden.metering_va), protection_va: parseFloat(ctBurden.protection_va) }, accuracy_class: { metering: ctAccuracyClass.metering, protection: ctAccuracyClass.protection } };
+ payload = { ...payload, voltage_class_kv: parseFloat(formData.voltage_class_kv), cooling_type: formData.cooling_type, installation_type: formData.installation_type, core_configuration: formData.core_configuration, ct_ratios: ctRatios.map(r => ({ primary_current: parseFloat(r.primary_current), secondary_current: parseFloat(r.secondary_current) })), burden: { metering_va: parseFloat(ctBurden.metering_va), protection_va: parseFloat(ctBurden.protection_va) }, accuracy_class: { metering: ctAccuracyClass.metering, protection: ctAccuracyClass.protection } };
  } else if (transformerType === 'PT') {
  payload = { ...payload, primary_voltage: parseFloat(formData.primary_voltage), secondary_voltage: parseFloat(formData.secondary_voltage), voltage_ratio: parseFloat(formData.primary_voltage) / parseFloat(formData.secondary_voltage), burden_va: parseFloat(formData.burden_va), accuracy_class_pt: formData.accuracy_class_pt, cooling_type: formData.cooling_type };
  }
@@ -108,6 +201,24 @@ const TransformerForm = () => {
  {/* ── Form ── */}
  <div className="card">
  <form onSubmit={handleSubmit}>
+ <div style={{ marginBottom: '1rem' }}>
+ <label style={S.label}>Auto-classify from Drawing</label>
+ <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={handleDrawingUpload} style={S.input} />
+ {segmentingPdf && <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: 6 }}>Segmenting PDF pages...</div>}
+ {classifying && <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: 6 }}>Analyzing drawing...</div>}
+ {autoClassResult && <div style={{ fontSize: '0.8rem', color: '#34d399', marginTop: 6 }}>Detected: {autoClassResult.type} ({Math.round((autoClassResult.confidence || 0) * 100)}%)</div>}
+ </div>
+
+ {pdfSegments.length > 0 && (
+ <PdfSectionSelector
+ sections={pdfSegments}
+ selectedKeys={selectedSegmentPages}
+ overrides={segmentTypeOverrides}
+ onToggleSection={toggleSegmentSelection}
+ onOverrideType={(key, value) => setSegmentTypeOverrides({ ...segmentTypeOverrides, [key]: value })}
+ onContinue={continueWithSelectedSection}
+ />
+ )}
  {/* Type selector */}
  <div style={{ marginBottom: '1.5rem', padding: '1rem', background: `${color}0d`, border: `1px solid ${color}33`, borderRadius: 14 }}>
  <label style={{ ...S.label, color: color }}>Transformer Type *</label>
@@ -172,9 +283,9 @@ const TransformerForm = () => {
  <option value="1">Single Phase</option><option value="3">Three Phase</option>
  </select>
  </div>
- <div><label style={S.label}>Core Type</label>
- <select {...inputProps('core_type')} style={S.select} onFocus={e=>e.target.style.borderColor='#00d9ff'} onBlur={e=>e.target.style.borderColor='rgba(0,217,255,0.2)'}>
- <option value="CRGO">CRGO</option><option value="Nano">Nano</option>
+ <div><label style={S.label}>Core Configuration</label>
+ <select {...inputProps('core_configuration')} style={S.select} onFocus={e=>e.target.style.borderColor='#00d9ff'} onBlur={e=>e.target.style.borderColor='rgba(0,217,255,0.2)'}>
+ <option value="Ring Core">Ring Core</option><option value="Wound Core">Wound Core</option><option value="Bar Primary">Bar Primary</option>
  </select>
  </div>
  <div><label style={S.label}>Cooling</label>

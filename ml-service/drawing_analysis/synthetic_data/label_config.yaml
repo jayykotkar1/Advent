@@ -1,0 +1,28 @@
+# LabelStudio annotation config for transformer drawing dataset
+label_config: |
+  <View>
+    <Image name="image" value="$image"/>
+    <RectangleLabels name="views" toName="image">
+      <Label value="front_view" background="#00d9ff"/>
+      <Label value="top_view" background="#7c3aed"/>
+      <Label value="side_view" background="#059669"/>
+    </RectangleLabels>
+    <RectangleLabels name="components" toName="image">
+      <Label value="tank" background="#d97706"/>
+      <Label value="bushing" background="#dc2626"/>
+      <Label value="terminal" background="#2563eb"/>
+      <Label value="mounting_base" background="#65a30d"/>
+      <Label value="insulator" background="#db2777"/>
+    </RectangleLabels>
+  </View>
+
+# Synthetic generation instructions:
+# 1. Use FreeCAD Python API to generate orthographic projections
+# 2. Export as SVG via TechDraw workbench
+# 3. Convert SVG -> PNG at 150 DPI
+# 4. Apply augmentation pipeline:
+#    - albumentations.RandomBrightnessContrast(p=0.5)
+#    - albumentations.GaussNoise(p=0.4)
+#    - albumentations.Rotate(limit=2, p=0.3)
+#    - Custom stamp overlay (simulate approval stamps)
+# Target: 500 images per transformer type (CT / PT / POWER)

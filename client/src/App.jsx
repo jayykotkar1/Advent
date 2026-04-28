@@ -12,6 +12,10 @@ import AdminPanel from './pages/AdminPanel';
 import Quotation from './pages/Quotation';
 import QuotationDetails from './pages/QuotationDetails';
 import ThreeDModels from './pages/3DTest';
+import SalesPage from './pages/SalesPage';
+import ProductionPage from './pages/ProductionPage';
+import PurchasePage from './pages/PurchasePage';
+import DocumentIngest from './pages/DocumentIngest';
 import Navbar from './components/Navbar';
 import PrivateRoute from './components/PrivateRoute';
 import Loading from './components/Loading';
@@ -46,6 +50,13 @@ const AuthPage = ({ children }) => (
   </div>
 );
 
+const HomeRoute = () => {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) return <Loading />;
+  if (isAuthenticated) return <PrivateRoute><Layout><Dashboard /></Layout></PrivateRoute>;
+  return <Layout><SalesPage /></Layout>;
+};
+
 const AppRoutes = () => {
   const { loading } = useAuth();
   if (loading) return <Loading />;
@@ -63,7 +74,11 @@ const AppRoutes = () => {
       <Route path="/quotation/:id" element={<PrivateRoute><Layout><QuotationDetails /></Layout></PrivateRoute>} />
       <Route path="/3d-models" element={<PrivateRoute><Layout><ThreeDModels /></Layout></PrivateRoute>} />
       <Route path="/3d-test" element={<PrivateRoute><Layout><ThreeDModels /></Layout></PrivateRoute>} />
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/" element={<HomeRoute />} />
+      <Route path="/sales" element={<Layout><SalesPage /></Layout>} />
+      <Route path="/production" element={<Layout><ProductionPage /></Layout>} />
+      <Route path="/purchase" element={<Layout><PurchasePage /></Layout>} />
+      <Route path="/documents/ingest" element={<PrivateRoute><Layout><DocumentIngest /></Layout></PrivateRoute>} />
       <Route path="*" element={
         <div style={{ ...BG, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
           <div style={{ fontSize: '8rem', fontWeight: 900, background: 'linear-gradient(135deg,#00d9ff,#8e76ff)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', lineHeight: 1 }}>404</div>

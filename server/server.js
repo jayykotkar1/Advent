@@ -7,12 +7,16 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const { createProxyMiddleware } = require('http-proxy-middleware');
 
 // Import routes
 const authRoutes = require('./routes/auth');
 const transformerRoutes = require('./routes/transformers');
 const adminRoutes = require('./routes/admin');
 const quotationRoutes = require('./routes/quotations');
+const digitalTwinRoutes = require('./routes/digitalTwin');
+const autoClassifyRoutes = require('./routes/autoClassify');
+const documentRoutes = require('./routes/documentIngest');
 
 // Import database
 const { testConnection } = require('./config/database');
@@ -38,6 +42,19 @@ app.use('/api/auth', authRoutes);
 app.use('/api/transformer', transformerRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/quotations', quotationRoutes);
+app.use('/api', digitalTwinRoutes);
+app.use('/api/transformer/auto-classify', autoClassifyRoutes);
+app.use('/api/documents', documentRoutes);
+app.use('/api/doc', createProxyMiddleware({
+    target: process.env.DOC_SERVICE_URL || 'http://localhost:5003',
+    changeOrigin: true,
+    pathRewrite: { '^/api/doc': '' }
+}));
+app.use('/api/cad', createProxyMiddleware({
+    target: process.env.CAD_SERVICE_URL || 'http://localhost:5004',
+    changeOrigin: true,
+    pathRewrite: { '^/api/cad': '' }
+}));
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
@@ -67,6 +84,10 @@ app.get('/api', (req, res) => {
                 'GET /api/transformer/:id': 'Get transformer by ID',
                 'DELETE /api/transformer/:id': 'Delete transformer',
                 'GET /api/transformer/:id/design-sheet': 'Generate design sheet'
+            },
+            digital_twin: {
+                'POST /api/parse-image': 'Parse image into digital twin features',
+                'POST /api/reconstruct-ga': 'Convert uploaded GA drawing to 3D CAD outputs'
             },
             admin: {
                 'GET /api/admin/stats': 'Get system statistics',
@@ -104,11 +125,11 @@ const startServer = async () => {
     try {
         // Test database connection
         const dbConnected = await testConnection();
-        
+
         if (!dbConnected) {
             console.warn('⚠️  Database connection failed. Server will start but database features may not work.');
         }
-        
+
         app.listen(PORT, () => {
             console.log(`
 ╔════════════════════════════════════════════════════════════╗

@@ -1,6 +1,8 @@
 import axios from 'axios';
 
-const API_URL = import.meta.env.VITE_API_URL;
+const rawApiUrl = import.meta.env.VITE_API_URL || '/api';
+const API_URL = rawApiUrl.endsWith('/') ? rawApiUrl.slice(0, -1) : rawApiUrl;
+const ML_API_URL = (import.meta.env.VITE_ML_API_URL || 'http://localhost:5002').replace(/\/$/, '');
 
 
 // Create axios instance
@@ -50,6 +52,38 @@ export const authAPI = {
 // Transformer API
 export const transformerAPI = {
   calculate: (data) => api.post('/transformer/calculate', data),
+  parseImage: (formData) => api.post('/parse-image', formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  }),
+  classifyPdf: (file) => {
+    const formData = new FormData();
+    formData.append('pdf', file);
+    return axios.post(`${ML_API_URL}/classify-pdf`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+  },
+  segmentPdf: (file) => {
+    const formData = new FormData();
+    formData.append('pdf', file);
+    return axios.post(`${ML_API_URL}/segment-pdf`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+  },
+  generate3DModel: (file) => {
+    const formData = new FormData();
+    formData.append('image', file);
+    return axios.post(`${ML_API_URL}/generate-3d`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+  },
   getById: (id) => api.get(`/transformer/${id}`),
   getHistory: (page = 1, limit = 10, type = null) => {
     const params = new URLSearchParams({ page, limit });
@@ -95,6 +129,29 @@ export const adminAPI = {
     return api.get(`/admin/formulas${params}`);
   },
   updateFormula: (id, data) => api.put(`/admin/formulas/${id}`, data),
+};
+
+// BUG FIX: false positive rejection
+export const detectTransformerFromImage = async (file) => {
+  const formData = new FormData();
+  formData.append('image', file);
+
+  try {
+    const res = await axios.post('/detect', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  } catch (err) {
+    const payload = err?.response?.data || {};
+    throw {
+      status: err?.response?.status,
+      success: false,
+      detected_type: null,
+      error:
+        payload.error ||
+        'Could not detect a transformer in this image. Please upload a clearer photo of a Power Transformer, CT, or PT.',
+    };
+  }
 };
 
 export default api;

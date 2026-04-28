@@ -1,175 +1,397 @@
-# Transformer Specification System
+# Instrument Transformer Application (Detailed README)
 
-A comprehensive system for calculating transformer specifications, quotations, and raw material requirements.
+This document provides detailed architecture, dependency, and run instructions for the full stack Instrument Transformer system.
 
-## 🎯 Features
+## 1) What this project does
 
-- **Three Transformer Types Supported:**
-  - ⚡ Power Transformer
-  - 🔄 Current Transformer (CT)
-  - 📊 Potential Transformer (PT)
+This application supports the full lifecycle for transformer engineering workflows:
+- Transformer input and parameter calculations
+- Material estimation and quotation generation
+- CT/PT prediction support through an ML microservice
 
-- **Engineering-Based Calculations:**
-  - Physics-based formulas from first principles
-  - Industry-standard design equations
-  - Accurate material quantity estimations
+Supported transformer types:
+- POWER
+- CT (Current Transformer)
+- PT (Potential Transformer)
 
-- **Quotation Management:**
-  - Detailed bill of materials
-  - Cost calculations with margins
-  - PDF and CSV export
+## 2) Architecture
 
-## 🚀 Quick Start
+### 2.1 Services and responsibilities
 
-1. **Clone the repository**
-   ```bash
-   git clone <repository-url>
-   cd Advent
-   ```
+1. Frontend (React + Vite)
+- Location: `client/`
+- Default port: `5173`
+- Handles UI forms, validation UX, history, auth state, and quotation pages.
 
-2. **Install dependencies**
-   ```bash
-   # Backend
-   cd server
-   npm install
+2. Backend API (Node.js + Express)
+- Location: `server/`
+- Default port: `5001`
+- Handles auth, transformer calculations, quotations, admin endpoints, and DB interactions.
 
-   # Frontend
-   cd ../client
-   npm install
-   ```
+3. Database (MySQL)
+- Database: `transformer_db`
+- Schema scripts: `database/`
+- Stores users, transformer specs, materials, quotations, and related records.
 
-3. **Configure environment**
-   ```bash
-   # Backend - Edit server/.env
-   cp server/.env.example server/.env
-   # Set your MySQL password and enable corrected calculations
-   USE_CORRECTED_CALCULATIONS=true
-   ```
+4. ML service (Python Flask)
+- Location: `ml-service/`
+- Default port: `5002`
+- Predicts CT/PT phase error and ratio error.
+- Uses model artifacts if available; otherwise returns deterministic mock predictions.
 
-4. **Setup database**
-   ```bash
-   mysql -u root -p < database/schema.sql
-   mysql -u root -p < database/schema_update_transformer_types.sql
-   mysql -u root -p < database/enable_corrected_calculations.sql
-   ```
+### 2.2 Data flow
 
-5. **Start application**
-   ```bash
-   # Terminal 1 - Backend
-   cd server
-   npm run dev
+Typical request flow:
+1. User submits transformer input in frontend.
+2. Frontend calls backend `/api/*` endpoints.
+3. Backend validates payload by `transformer_type`.
+4. Backend runs calculation services and persists results in MySQL.
+5. For CT/PT prediction workflows, ML service is called.
+6. Backend returns computed outputs/materials/quotation data.
 
-   # Terminal 2 - Frontend
-   cd client
-   npm run dev
-   ```
+### 2.3 Backend API groups
 
-6. **Open browser**
-   ```
-   http://localhost:5173
-   ```
+- `/api/auth`
+   - register/login/profile/password endpoints
+- `/api/transformer`
+   - calculate/history/get/delete/design-sheet
+- `/api/quotations`
+   - calculate-materials and quotation management endpoints
+- `/api/admin`
+   - users/stats/formulas/admin operations
 
-## 📐 Engineering Calculations
+### 2.4 Calculation services
 
-This system uses **corrected engineering-based formulas** for accurate material estimation:
+- `server/services/transformerCalculationService.js`
+- `server/services/transformerCalculationService_CORRECTED.js`
+- `server/services/ctDesignCalculationService.js`
 
-### Core Steel Weight
+Use `USE_CORRECTED_CALCULATIONS=true` in backend env to switch to corrected calculation mode.
+
+## 3) Dependency list
+
+### 3.1 System prerequisites
+
+- Node.js (recommended LTS, 18+)
+- npm
+- MySQL Server (8.x recommended)
+- Python (3.10-3.12 recommended)
+- `venv` or another Python virtual environment tool
+- pip
+
+### 3.2 Root package (`package.json`)
+
+Dev dependencies:
+- `concurrently@^8.2.2`
+
+Scripts:
+- `npm run start` → starts server and client
+- `npm run dev` → starts server and client in development
+- `npm run install:all` → installs backend and frontend dependencies
+
+### 3.3 Frontend dependencies (`client/package.json`)
+
+Runtime:
+- `axios@^1.6.2`
+- `react@^18.2.0`
+- `react-dom@^18.2.0`
+- `react-router-dom@^6.21.0`
+- `@react-three/fiber@^8.15.12`
+- `@react-three/drei@^9.88.17`
+- `three@^0.159.0`
+- `jspdf@^2.5.1`
+- `jspdf-autotable@^3.8.1`
+- `react-toastify@^9.1.3`
+
+Dev:
+- `@types/react@^18.2.43`
+- `@types/react-dom@^18.2.17`
+- `@vitejs/plugin-react@^4.2.1`
+- `autoprefixer@^10.4.16`
+- `eslint@^8.55.0`
+- `eslint-plugin-react@^7.33.2`
+- `eslint-plugin-react-hooks@^4.6.0`
+- `eslint-plugin-react-refresh@^0.4.5`
+- `postcss@^8.4.32`
+- `tailwindcss@^3.3.6`
+- `vite@^5.0.8`
+
+### 3.4 Backend dependencies (`server/package.json`)
+
+Runtime:
+- `bcryptjs@^2.4.3`
+- `cors@^2.8.5`
+- `dotenv@^16.3.1`
+- `express@^4.18.2`
+- `express-validator@^7.0.1`
+- `jsonwebtoken@^9.0.2`
+- `mysql2@^3.6.5`
+- `axios@^1.6.2`
+
+Dev:
+- `nodemon@^3.0.2`
+
+### 3.5 ML dependencies (`ml-service/requirements.txt`)
+
+- `flask`
+- `flask-cors`
+- `numpy`
+- `pandas`
+- `scikit-learn`
+- `joblib`
+- `opencv-python-headless`
+- `Pillow`
+- `pytesseract`
+
+Optional image-validation extras:
+- `torch`
+- `transformers`
+
+These optional packages are only needed for CLIP-based image validation in `ml-service/imageValidationService.py`.
+
+### 3.6 Python virtual environment
+
+Create and use a virtual environment from the project root before running any Python commands:
+
+```powershell
+py -3.10 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
 ```
-Core Area (cm²) = √(kVA / K)  where K = 5.5
-Weight = Volume × Density × Stacking Factor
-```
 
-### Copper Weight
-```
-Current (A) = Power (VA) / Voltage (V)
-Conductor Area (mm²) = Current / Current Density (3 A/mm²)
-Length = Turns × Mean Turn Length × Phases
-Weight = Length × Area × Density
-```
+On Windows PowerShell, use the activated venv for all Python work in this project, including the ML service and any helper scripts.
 
-### Oil Volume
-```
-Oil = (Active Part Volume) × (Void Fill + Cooling Factor) × Expansion
-```
+Important: If you create the venv with Python 3.14, packages like `scikit-learn` may try to build from source and fail on Windows. Use Python 3.10, 3.11, or 3.12 for this project.
 
-### Tank Steel
-```
-Weight = Surface Area × Thickness × Density × Reinforcement Factor
-```
+## 4) Environment configuration
 
-For detailed engineering formulas, see `TRANSFORMER_CALCULATION_CORRECTIONS.md`.
+### 4.1 Backend env (`server/.env`)
 
-## 📚 Documentation
+Create `server/.env` and set:
 
-- **[START_HERE.md](START_HERE.md)** - Quick start guide
-- **[PROJECT_COMPLETION.md](PROJECT_COMPLETION.md)** - Project overview
-- **[TRANSFORMER_CALCULATION_CORRECTIONS.md](TRANSFORMER_CALCULATION_CORRECTIONS.md)** - Engineering formulas
-- **[API_DOCUMENTATION.md](API_DOCUMENTATION.md)** - API reference
-- **[TESTING_CHECKLIST.md](TESTING_CHECKLIST.md)** - Testing procedures
-
-## 🔧 Configuration
-
-### Enable Corrected Calculations
-
-In `server/.env`:
 ```env
+PORT=5001
+NODE_ENV=development
+FRONTEND_URL=http://localhost:5173
+
+DB_HOST=localhost
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD=your_mysql_password
+DB_NAME=transformer_db
+
+JWT_SECRET=replace_with_strong_secret
+JWT_EXPIRES_IN=30d
+
 USE_CORRECTED_CALCULATIONS=true
 ```
 
-This enables physics-based calculations instead of Excel-style multipliers.
+### 4.2 Frontend env (`client/.env`)
 
-## 🧪 Testing
+Create `client/.env`:
 
-Run the complete test suite:
-```bash
-npm test
+```env
+VITE_API_URL=http://localhost:5001/api
 ```
 
-For manual testing, see `TESTING_CHECKLIST.md`.
+### 4.3 ML service env (optional)
 
-## 📊 Example Results
+```env
+PORT=5002
+```
 
-**100 kVA Power Transformer:**
-- Core Steel: ~125 kg CRGO
-- Copper: ~45 kg total
-- Oil: ~180 liters
-- Tank Steel: ~85 kg
-- **Total Weight: ~435 kg**
+Optional model artifacts in `ml-service/`:
+- `model.pkl`
+- `scaler.pkl`
+- `metadata.pkl`
 
-**33kV CT (600/5A):**
-- Core Steel: Based on voltage class
-- Copper: Based on ratio and burden
-- Oil: Based on cooling requirements
-- Complete BOM with all materials
+If artifacts are missing, ML service falls back to deterministic mock predictions.
 
-## 🛠️ Technology Stack
+## 5) Database setup
 
-**Backend:**
-- Node.js + Express
-- MySQL database
-- Engineering calculation engine
+Run from project root:
 
-**Frontend:**
-- React + Vite
-- Tailwind CSS
-- PDF/CSV export
+```bash
+mysql -u root -p transformer_db < database/schema.sql
+```
 
-**ML Service (Optional):**
-- Python Flask
-- scikit-learn
-- Error prediction model
+Optional schema updates:
 
-## 📝 License
+```bash
+mysql -u root -p transformer_db < database/schema_update_transformer_types.sql
+mysql -u root -p transformer_db < database/enable_corrected_calculations.sql
+```
 
-Proprietary - All rights reserved
+## 6) How to run
 
-## 👥 Support
+### 6.1 Install dependencies
 
-For questions or issues, contact the development team.
+1. Create and activate the project venv:
 
----
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
 
-**Status:** ✅ Production Ready  
-**Version:** 2.0.0 (Corrected Calculations)  
-**Last Updated:** January 2026
+2. Install Python dependencies through the venv:
+
+```bash
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+3. Install Node dependencies:
+
+Option A (quick):
+
+```bash
+npm run install:all
+```
+
+Option B (manual):
+
+```bash
+cd server && npm install
+cd ../client && npm install
+cd ../ml-service && pip install -r requirements.txt
+```
+
+On macOS, keep the venv activated in any terminal where you run Python commands.
+If `python3` is not available, install Python 3 first and re-open your terminal.
+
+### 6.2 Start all services
+
+Keep the venv activated in every terminal that runs Python commands.
+
+Terminal 1 (backend):
+
+```bash
+cd server
+npm run dev
+```
+
+Terminal 2 (frontend):
+
+```bash
+cd client
+npm run dev
+```
+
+Terminal 3 (ML service, recommended for CT/PT predictions):
+
+```bash
+cd ml-service
+python3 app.py
+```
+
+If `python3 app.py` fails because packages are missing, reactivate the venv and run `pip install -r requirements.txt` again.
+
+Service URLs:
+- Frontend: `http://localhost:5173`
+- Backend API root: `http://localhost:5001/api`
+- Backend health: `http://localhost:5001/api/health`
+- ML health: `http://localhost:5002/health`
+
+### 6.3 Alternative run from project root
+
+```bash
+npm run dev
+```
+
+(Runs backend and frontend concurrently. Use a separate venv-activated terminal for the ML service.)
+
+## 7) Verification checklist
+
+1. Backend logs show DB connection success.
+2. `GET /api/health` returns healthy response.
+3. Frontend can register/login and access protected API.
+4. ML service `/health` responds correctly.
+
+## 8) Troubleshooting
+
+- DB errors: verify MySQL service and backend DB credentials.
+- 401 issues: verify JWT token storage and `JWT_SECRET`.
+- Frontend API errors: verify `VITE_API_URL` and backend port.
+- No model files: fallback prediction behavior is expected.
+- Wrong calculations: verify `USE_CORRECTED_CALCULATIONS` in backend env.
+- `scikit-learn` install fails with C/C++ compile errors on Windows: recreate `.venv` with Python 3.10-3.12 (for example `py -3.10 -m venv .venv`), reactivate it, then run `pip install -r requirements.txt`.
+- OCR keywords are always empty in `/parse-image` validation: install Tesseract OCR engine on your OS, then keep `pytesseract` installed in `.venv`.
+
+<!-- BUG FIX: false positive rejection -->
+### 9.1 Detection rejection contract
+
+If top confidence is below `0.75`, detection must stop and return:
+
+```json
+{
+  "success": false,
+  "error": "NOT_A_TRANSFORMER",
+  "message": "This image doesn't look like a transformer. Please upload a photo of a Power Transformer, CT, or PT."
+}
+```
+
+Frontend must not call 3D generation when:
+- `response.success === false`, or
+- `response.detected_type` is null/empty, or
+- `detected_type` is not one of `POWER`, `CT`, `PT`.
+
+<!-- BUG FIX: false positive rejection -->
+## 9) Image detection safeguards (false-positive prevention)
+
+The ML detection endpoint now enforces strict rejection rules:
+
+- Confidence threshold: `0.75` minimum for `POWER`, `CT`, or `PT`
+- If all class scores are below `0.75`, response uses rejection class `NOT_TRANSFORMER`
+- Pre-validation runs before classification to reject clearly non-electrical images
+- Upload validation:
+  - Allowed types: `jpg`, `jpeg`, `png`, `webp`
+  - Max size: `5MB`
+
+Error behavior:
+- HTTP `400` for invalid uploads (wrong type/size/missing file)
+- HTTP `422` for valid images that are not recognized as transformers
+
+Example rejection response:
+```json
+{
+  "success": false,
+  "error": "Image does not appear to be a transformer. Please upload a clear photo of a Power Transformer, CT, or PT.",
+  "detected_type": null
+}
+```
+
+Frontend behavior:
+- Shows a friendly message and stops 3D generation when detection fails.
+- Lets users retry immediately with a new image.
+
+## 10) MobileNetV2 image classifier API (`ml-service`)
+
+The ML service supports image classification endpoint:
+
+- **Endpoint:** `POST http://localhost:5002/predict`
+- **Body:** `multipart/form-data` with key `image`
+- **Model:** pretrained `MobileNetV2` with final layer changed to 4 classes:
+  - `no_transformer`
+  - `power`
+  - `current`
+  - `potential`
+- If `ml-service/model.pth` exists, it is loaded at startup.
+- Inference runs in `eval()` mode with `torch.no_grad()`.
+
+Example response:
+
+```json
+{
+  "prediction": "current",
+  "confidence": 0.932145
+}
+```
+
+Run:
+
+```bash
+cd ml-service
+python3 app.py
+```
 

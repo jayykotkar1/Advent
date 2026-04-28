@@ -36,23 +36,26 @@ const Navbar = () => {
   const handleLogout = () => { logout(); navigate('/login'); };
 
   const links = [
-    { to: '/dashboard', label: 'Dashboard' },
+    { to: '/sales', label: 'Sales' },
+    { to: '/production', label: 'Production' },
+    { to: '/purchase', label: 'Purchase' },
     { to: '/new-calculation', label: 'Calculate' },
     { to: '/history', label: 'History' },
     { to: '/quotation', label: 'Quotation' },
+    { to: '/documents/ingest', label: 'AI Document Import' },
     { to: '/3d-models', label: '3D View' },
   ];
 
   return (
     <nav style={S.nav}>
       <div style={S.inner}>
-        <Link to="/" style={S.logo}>
+        <Link to="/sales" style={S.logo}>
           <div style={S.logoIcon}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0a0e27" strokeWidth="2.5">
               <path d="M13 10V3L4 14h7v7l9-11h-7z"/>
             </svg>
           </div>
-          <span style={S.logoText}>TransformerCalc</span>
+          <span style={S.logoText}>Advent Engineers</span>
         </Link>
 
         {isAuthenticated && (
@@ -80,6 +83,7 @@ const Navbar = () => {
             </>
           ) : (
             <div style={{ display: 'flex', gap: 8 }}>
+              <Link to="/sales" style={{ ...S.link, textDecoration: 'none', display: 'flex', alignItems: 'center' }}>Sales</Link>
               <Link to="/login" style={{ ...S.logoutBtn, textDecoration: 'none', padding: '6px 16px', display: 'flex', alignItems: 'center' }}>Login</Link>
               <Link to="/register" style={{ ...S.link, background: 'linear-gradient(135deg,#00d9ff,#8e76ff)', color: '#0a0e27', padding: '6px 16px', textDecoration: 'none', display: 'flex', alignItems: 'center' }}>Sign Up</Link>
             </div>
