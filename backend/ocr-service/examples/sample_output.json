@@ -1,0 +1,106 @@
+{
+  "meta": {
+    "title": "100 KVA DISTRIBUTION TRANSFORMER GA DRAWING",
+    "company": "ADVENT ENGINEERING PVT LTD",
+    "drawing_number": "AE-DT-100-GA-001",
+    "revision": "B",
+    "units": "mm"
+  },
+  "transformer": {
+    "type": "Distribution Transformer",
+    "rating_kva": "100",
+    "voltage_primary": "11",
+    "voltage_secondary": "0.433",
+    "phase": "3",
+    "frequency": "50"
+  },
+  "dimensions": {
+    "overall_height": "1450",
+    "overall_width": "980",
+    "overall_depth": "620",
+    "tank": {
+      "height": "850",
+      "width": "750",
+      "depth": "450"
+    }
+  },
+  "components": [
+    {
+      "name": "Bushing",
+      "quantity": "6",
+      "material": "Porcelain",
+      "notes": "HV Bushing 12kV - 3 Nos, LV Bushing 1.1kV - 3 Nos"
+    },
+    {
+      "name": "Tank",
+      "quantity": "1",
+      "material": "CRCA Steel",
+      "notes": "Corrugated tank with pressed radiator fins"
+    },
+    {
+      "name": "Conservator",
+      "quantity": "1",
+      "material": "MS",
+      "notes": "Cylindrical type with oil level indicator"
+    },
+    {
+      "name": "Breather",
+      "quantity": "1",
+      "material": "Silica Gel",
+      "notes": "Self-sealing type breather"
+    },
+    {
+      "name": "Thermometer",
+      "quantity": "1",
+      "material": "",
+      "notes": "Dial type oil temperature indicator"
+    },
+    {
+      "name": "Nameplate",
+      "quantity": "1",
+      "material": "Stainless Steel",
+      "notes": "Etched nameplate with rating details"
+    },
+    {
+      "name": "Lifting Lug",
+      "quantity": "4",
+      "material": "MS",
+      "notes": "Welded on tank body"
+    },
+    {
+      "name": "Roller",
+      "quantity": "4",
+      "material": "CI",
+      "notes": "Bi-directional type on channel base"
+    },
+    {
+      "name": "Valve",
+      "quantity": "2",
+      "material": "Brass",
+      "notes": "Drain valve and filter valve"
+    }
+  ],
+  "views": {
+    "top_view": true,
+    "front_view": true,
+    "side_view": true
+  },
+  "annotations": [
+    { "label": "Overall Height", "value": "1450", "unit": "mm" },
+    { "label": "Overall Width", "value": "980", "unit": "mm" },
+    { "label": "Overall Depth", "value": "620", "unit": "mm" },
+    { "label": "Tank Height", "value": "850", "unit": "mm" },
+    { "label": "Tank Width", "value": "750", "unit": "mm" },
+    { "label": "HV Bushing Center Height", "value": "1380", "unit": "mm" },
+    { "label": "LV Bushing Center Height", "value": "1350", "unit": "mm" },
+    { "label": "Bushing Center Distance HV", "value": "200", "unit": "mm" },
+    { "label": "Bushing Center Distance LV", "value": "150", "unit": "mm" },
+    { "label": "Base Channel Width", "value": "980", "unit": "mm" },
+    { "label": "Conservator Diameter", "value": "180", "unit": "mm" },
+    { "label": "Conservator Length", "value": "400", "unit": "mm" },
+    { "label": "Roller Center Distance", "value": "550", "unit": "mm" },
+    { "label": "Foundation Bolt Distance", "value": "800", "unit": "mm" },
+    { "label": "Ground Clearance", "value": "50", "unit": "mm" }
+  ],
+  "raw_text": "100 KVA DISTRIBUTION TRANSFORMER GA DRAWING\nADVENT ENGINEERING PVT LTD\nDRG NO: AE-DT-100-GA-001 REV: B\nSCALE: 1:10 DATE: 2024-03-15\n\nSPECIFICATIONS\nType: Distribution Transformer\nRated Power: 100 KVA\nPrimary Voltage: 11 kV\nSecondary Voltage: 433 V\nPhase: 3\nFrequency: 50 Hz\nVector Group: Dyn11\nCooling: ONAN\nOil Type: Transformer Oil IS:335\n\nDIMENSIONS (All dimensions in mm)\nOverall Height: 1450\nOverall Width: 980\nOverall Depth: 620\nTank Height: 850\nTank Width: 750\n\nFRONT VIEW\nTOP VIEW\nSIDE VIEW\n\nBILL OF MATERIALS\n1. HV Bushing 12kV - 3 Nos - Porcelain\n2. LV Bushing 1.1kV - 3 Nos - Porcelain\n3. Tank - 1 No - CRCA Steel\n4. Conservator - 1 No - MS\n5. Breather - 1 No - Silica Gel Type\n6. Thermometer - 1 No\n7. Nameplate - 1 No - SS\n8. Lifting Lug - 4 Nos - MS\n9. Roller - 4 Nos - CI\n10. Drain Valve - 1 No - Brass\n11. Filter Valve - 1 No - Brass"
+}
