@@ -1,9 +1,12 @@
 """
 Advent Engineer — OCR Microservice
 
-Flask application that processes engineering drawing images
-using Qwen2.5-VL vision-language model to extract structured
-data in a single inference pass.
+Processes engineering drawing images via VLM to extract structured
+CAD data for client-side 3D rendering.
+
+Endpoints:
+  POST /process  → Extract CAD JSON from drawing image
+  GET  /health   → Service health check
 """
 
 import os
@@ -16,7 +19,7 @@ from werkzeug.utils import secure_filename
 
 import config
 from pipeline.vlm_engine import extract_drawing_data
-from schemas.output_schema import build_output
+from pipeline.cad_enricher import enrich_for_cad
 from utils.pdf_handler import pdf_to_images
 
 # ------------------------------------------------------------------ #
@@ -43,41 +46,40 @@ def health():
 
 
 # ------------------------------------------------------------------ #
-#  Main Processing Endpoint                                            #
+#  POST /process — Full pipeline: image → CAD JSON                     #
 # ------------------------------------------------------------------ #
 
 @app.route("/process", methods=["POST"])
 def process_drawing():
     """
-    Accepts a drawing image/PDF via multipart form upload,
-    runs it through Qwen2.5-VL, and returns structured JSON.
+    Accepts a drawing image/PDF, extracts CAD data via VLM,
+    enriches it with engineering domain knowledge, and returns
+    the structured JSON for client-side 3D rendering.
     """
     start_time = time.time()
 
-    # --- Validate upload ---
     if "file" not in request.files:
         return jsonify({"error": "No file provided. Use form field 'file'."}), 400
 
     file = request.files["file"]
     if file.filename == "":
         return jsonify({"error": "Empty filename"}), 400
-
     if not _allowed_file(file.filename):
         return jsonify({"error": f"Unsupported file type. Allowed: {ALLOWED_EXTENSIONS}"}), 400
 
-    # --- Save to temp ---
     filename = secure_filename(file.filename)
     temp_path = os.path.join(config.TEMP_UPLOAD_DIR, filename)
     file.save(temp_path)
+
+    temp_images = []
 
     try:
         print(f"\n{'='*60}")
         print(f"  Processing: {filename}")
         print(f"{'='*60}")
 
-        # --- Handle PDF: convert to images, process first page ---
+        # Handle PDF → image
         image_path = temp_path
-        temp_images = []
 
         if filename.lower().endswith(".pdf"):
             print("  [PDF] Converting to image...")
@@ -87,24 +89,27 @@ def process_drawing():
             image_path = temp_images[0]
             print(f"  [PDF] ✓ Converted {len(temp_images)} page(s)")
 
-        # --- Extract data using VLM ---
+        # Stage 1: VLM extraction
         vlm_data = extract_drawing_data(image_path)
+        print("  [Stage 1] ✓ VLM extraction complete")
 
-        # --- Build normalized output ---
-        result = build_output(vlm_data)
+        # Stage 2: CAD enrichment
+        cad_data = enrich_for_cad(vlm_data)
+        comp_count = len(cad_data.get("components", []))
+        eq_type = cad_data.get("assembly", {}).get("type", "unknown")
+        print(f"  [Stage 2] ✓ CAD enrichment complete ({eq_type}, {comp_count} components)")
 
         elapsed = time.time() - start_time
-        print(f"\n  ✅ Extraction complete in {elapsed:.2f}s")
+        print(f"\n  ✅ Pipeline complete in {elapsed:.2f}s")
         print(f"{'='*60}\n")
 
-        return jsonify(result)
+        return jsonify(cad_data)
 
     except Exception as e:
         traceback.print_exc()
         return jsonify({"error": f"Processing failed: {str(e)}"}), 500
 
     finally:
-        # Cleanup temp files
         if os.path.exists(temp_path):
             os.remove(temp_path)
         for img_path in temp_images:
@@ -117,7 +122,8 @@ def process_drawing():
 # ------------------------------------------------------------------ #
 
 if __name__ == "__main__":
-    print(f"\n🔬 OCR Microservice starting on {config.HOST}:{config.PORT}")
-    print(f"   Model: {config.VLM_MODEL_NAME}")
-    print(f"   Mode:  HuggingFace Inference API (remote)\n")
+    print(f"\n🔬 OCR Microservice on {config.HOST}:{config.PORT}")
+    print(f"   Model:    {config.VLM_MODEL_NAME}")
+    print(f"   Provider: {config.HF_PROVIDER}")
+    print(f"   Mode:     HuggingFace Inference API (remote)\n")
     app.run(host=config.HOST, port=config.PORT, debug=config.DEBUG)

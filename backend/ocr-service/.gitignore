@@ -6,3 +6,7 @@ temp_uploads/
 *.log
 *.egg-info/
 .cache/
+
+# Generated 3D models
+generated_models/
+*.glb
